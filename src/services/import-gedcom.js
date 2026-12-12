@@ -58,6 +58,11 @@ async function insert(client, table, row) {
   await client.query(`INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')})`, Object.values(row));
 }
 
+function mediaDigest(media) {
+ if(media===undefined)return {}
+ if(!Array.isArray(media)||media.length>2048)throw new InputError('Invalid packaged media')
+ return {mediaChecksum:createHash('sha256').update(JSON.stringify(media)).digest('hex')}
+}
 async function importGedcom(pool, request, options = {}) {
   const { source, requestId, name, rootReference, filename = 'family.ged' } = request;
   if (!UUID.test(requestId || '')) throw new InputError('A UUID requestId is required');
@@ -71,10 +76,21 @@ async function importGedcom(pool, request, options = {}) {
   }
   const checksum = createHash('sha256').update(source, 'utf8').digest('hex');
   if (request.checksum !== checksum) throw new InputError('The file changed after preview. Preview it again before importing.', 409);
+  const media=new Map()
+  if(request.media!==undefined){
+    if(mediaDigest(request.media).mediaChecksum!==request.mediaChecksum)throw new InputError('Attachments changed since preview',409)
+    for(const f of request.media){
+      if(typeof f?.name!=='string'||typeof f.data!=='string')throw new InputError('Invalid attachment')
+      const bytes=Buffer.from(f.data,'base64')
+      if(bytes.length>10485760||bytes.toString('base64')!==f.data)throw new InputError('Invalid attachment bytes')
+      media.set(f.name,bytes)
+    }
+  }
   const root = plan.individuals.find(n => (n.xref || `line:${n.line}`) === rootReference);
   if (!root) throw new InputError('Choose a root person from the import preview');
-  const hash = createHash('sha256').update(canonicalJson({ checksum, name, rootReference, filename, creatorId: options.creatorId || null })).digest('hex');
+  const hash = createHash('sha256').update(canonicalJson({ checksum, ...(request.media && mediaDigest(request.media)), name, rootReference, filename, creatorId: options.creatorId || null })).digest('hex');
   const owned = !options.client;
+  let totalBytes=0;
   const client = options.client || await pool.connect();
   try {
     if (owned) {
@@ -121,7 +137,18 @@ async function importGedcom(pool, request, options = {}) {
         baseline = { title: text(child(node, 'FILE'), 'TITL'), description: node.children.find(n => plan.ownExtension(n.tag, 'description'))?.value || null, provenance: node.children.find(n => plan.ownExtension(n.tag, 'provenance'))?.value || null };
         await insert(client, 'media_objects', { id, ...baseline });
         let position = 0;
-        for (const file of children(node, 'FILE')) await insert(client, 'media_files', { id: randomUUID(), media_object_id: id, position: position++, file_reference: file.value, mime_type: text(file, 'FORM') });
+        for(const file of children(node,'FILE')){
+          const fileId=randomUUID()
+          const path=request.media && require('../domain/gedzip').pathFor(file.value)
+          if(path&&!media.has(path))throw new InputError('Missing attachment '+path)
+          const bytes=media.get(path)
+          await insert(client,'media_files',{id:fileId,media_object_id:id,position:position++,file_reference:file.value,mime_type:text(file,'FORM'),...(bytes&&{storage_key:'postgres:'+fileId,checksum_sha256:createHash('sha256').update(bytes).digest('hex')})})
+          if(bytes){
+            totalBytes+=bytes.length
+            if(totalBytes>20971520)throw new InputError('Packaged media exceeds 20 MB')
+            await insert(client,'media_blobs',{media_file_id:fileId,content:bytes})
+          }
+        }
       }
       // Sources depend on repositories, which may occur later in the document.
       if (node.tag !== 'SOUR') await bind(id, node, baseline, true);
@@ -223,4 +250,4 @@ async function importGedcom(pool, request, options = {}) {
   finally { if (owned) client.release(); }
 }
 
-module.exports = { importGedcom, previewExistingGedcom };
+module.exports = { mediaDigest, importGedcom, previewExistingGedcom };

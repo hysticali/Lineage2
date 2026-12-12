@@ -7,8 +7,8 @@ retention, not a complete GEDCOM conformance validator.
 
 Reference checked on 2026-10-15: the official
 [FamilySearch GEDCOM 7 specification, revision 7.0.18](https://gedcom.io/specifications/FamilySearchGEDCOMv7.html).
-The implementation targets UTF-8 GEDCOM 7.0 `.ged` files. GEDCOM 5.5.1 and GEDZIP
-are outside the first release and must be rejected with a clear explanation.
+The implementation targets UTF-8 GEDCOM 7.0 `.ged` files. GEDCOM 5.5.1
+remains unsupported. GEDZIP coverage is documented below.
 
 The specification defines hierarchical records and pointers, repeated
 assertions, and extension schemas. Family partner tags must not determine a
@@ -89,3 +89,18 @@ without interpreting them. Use the native backup for complete application data.
 - Verify original source download and preservation of unsupported structures after ordinary edits.
 - Exercise import preview/confirmation and export through the browser, including failed imports and repeat-safe retries.
 - Exercise duplicate review, merge preview, aliases, rollback, and reviewed imports into existing trees, including extension-schema conflicts.
+
+## Exchange coverage
+
+The structure tables in `src/domain/gedcom7/rules.json` are derived from the [FamilySearch 7.0.18 extracted files](https://github.com/FamilySearch/GEDCOM/tree/v7.0.18/extracted-files) under the accompanying Apache license and notice. The inspector in both exchange previews searches records, follows references and displays up to 100 schema diagnostics.
+
+| Area | Automated coverage | Remaining limits |
+| --- | --- | --- |
+| Container and pointers | GEDCOM unit tests check syntax, ordering, references, Unicode and continuation lines | Application resource and root-person limits apply |
+| Structure rules | Discovery tests walk 1,389 root and child placements and exercise required and singleton rules | New schema diagnostics are advisory. Some graph and syntax errors block import |
+| Payloads | Enumeration sets, pointer targets, dates, names, coordinates, time, age and language checks | Exhaustive calendar arithmetic, registry extensions, URI and language semantics need further verification |
+| Browser fidelity | Multilingual names, shared notes and media survive primary name edits. Original trees remain the basis for export | Relationship overlay supports additions. Complex relationship replacement and deletion need further coverage |
+| Database fidelity | GEDCOM integration tests cover mappings, raw fragments, evidence, source bytes and recovery | Some structures remain preserved without a dedicated semantic editor |
+| GEDZIP | Browser pack and unpack, CRC and path checks, preview digest and database media round trip | Unencrypted ZIP32 stored or deflated entries only. Maximum 2,048 entries, 20 MB expanded and 10 MB per attachment. Missing referenced local media blocks packaging. External URLs are never fetched |
+
+Use **Download GEDZIP** to include available local media. Database provenance retains the original embedded GEDCOM text and imported media separately. The original ZIP container and unrelated files are not archived. Browser storage quotas may limit large archives. Keep original files. Full GEDCOM conformance remains an open verification target.

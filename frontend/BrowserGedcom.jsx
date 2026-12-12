@@ -1,3 +1,5 @@
+import GedcomInspector from "./GedcomInspector";
+import {readExchange,saveZip} from './zip';
 import React from 'react';
 import Modal from './Modal';
 import browserGedcom from '../src/domain/browser-gedcom';
@@ -16,7 +18,7 @@ function downloadGedcom(source, filename = 'rootline-family.ged') {
 
 function treeNameFromFile(filename) {
   const base = String(filename || '')
-    .replace(/\.ged$/i, '')
+    .replace(/\.(ged|gdz)$/i, '')
     .replace(/[_-]+/g, ' ')
     .trim();
   if (!base) return 'Imported family tree';
@@ -43,14 +45,9 @@ export default function BrowserGedcom({ archive, onImportArchive }) {
     setMessage('');
     try {
       if (file.size > MAX_BYTES) throw new Error('GEDCOM file exceeds 20 MB.');
-      let source;
-      try {
-        source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer());
-      } catch {
-        throw new Error('GEDCOM must be valid UTF-8 text.');
-      }
+      const {source,media}=await readExchange(file);
       const report = previewBrowserGedcom(source);
-      setImporting({ source, filename: file.name, report });
+      setImporting({ source,media, filename: file.name, report });
       setRoot(report.preferredRoot || report.roots[0]?.reference || '');
       setRootQuery('');
     } catch (err) {
@@ -63,7 +60,7 @@ export default function BrowserGedcom({ archive, onImportArchive }) {
     try {
       const { archive: imported, report } = importBrowserGedcom(importing.source, root);
       const treeName = treeNameFromFile(importing.filename);
-      onImportArchive({ ...imported, treeName }, `Before importing GEDCOM (${importing.filename})`);
+      onImportArchive({ ...imported, ...(importing.media && {packagedMedia:importing.media}), treeName }, `Before importing GEDCOM (${importing.filename})`);
       setImporting(null);
       setMessage(`Imported ${plural(report.people, 'person', 'people')} and ${plural(report.families, 'family', 'families')} from ${importing.filename}.`);
     } catch (err) {
@@ -75,7 +72,7 @@ export default function BrowserGedcom({ archive, onImportArchive }) {
     setError('');
     setMessage('');
     try {
-      setExporting(exportBrowserGedcom(archive));
+      setExporting({...exportBrowserGedcom(archive),media:archive.packagedMedia});
     } catch (err) {
       setError(err.message);
     }
@@ -98,12 +95,12 @@ export default function BrowserGedcom({ archive, onImportArchive }) {
       <div className="toolbar">
         <div>
           <strong>GEDCOM 7.0</strong>
-          <p>Import or export your browser family tree as a standard GEDCOM 7.0 (.ged) file.</p>
+          <p>Import or export your browser family tree as a standard GEDCOM 7.0 (.ged) or GEDZIP (.gdz) file.</p>
         </div>
         <div className="toolbar">
           <label className="file-button">
             Import GEDCOM
-            <input aria-label="Import GEDCOM" type="file" accept=".ged,text/plain" onChange={chooseFile} />
+            <input aria-label="Import GEDCOM" type="file" accept=".ged,.gdz,text/plain" onChange={chooseFile} />
           </label>
           <button type="button" onClick={previewExport}>Export GEDCOM</button>
         </div>
@@ -113,6 +110,7 @@ export default function BrowserGedcom({ archive, onImportArchive }) {
 
       {importing && (
         <Modal title="GEDCOM import preview" onClose={() => { setImporting(null); setError(''); }}>
+      <GedcomInspector source={importing.source}/>
           <p><strong>{importing.filename}</strong> · GEDCOM {importing.report.version}</p>
           <p>{plural(importing.report.people, 'person', 'people')} · {plural(importing.report.families, 'family', 'families')}</p>
           <p>Importing replaces the active browser archive. A recovery copy of your current tree will be saved first.</p>
@@ -158,10 +156,12 @@ export default function BrowserGedcom({ archive, onImportArchive }) {
 
       {exporting && (
         <Modal title="GEDCOM export preview" onClose={() => { setExporting(null); setError(''); }}>
+      <GedcomInspector source={exporting.source}/>
           <p>GEDCOM 7.0 UTF-8 · {plural(exporting.people, 'person', 'people')} · {plural(exporting.families, 'family', 'families')}</p>
           <p>Includes names, genders, dates, birthplaces, occupations, notes, and family relationships from your current browser tree.</p>
           {error && <p role="alert">{error}</p>}
           <div className="toolbar">
+            <button type="button" onClick={()=>saveZip(exporting,setError)}>Download GEDZIP (.gdz)</button>
             <button type="button" className="btn btn-gradient" onClick={() => { downloadGedcom(exporting.source); setExporting(null); setMessage('GEDCOM 7.0 file downloaded.'); }}>
               Download GEDCOM (.ged)
             </button>

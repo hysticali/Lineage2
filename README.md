@@ -5,6 +5,12 @@ interface is named Rootline. Explore ancestors and descendants, edit people and
 relationships, record evidence, exchange the supported GEDCOM 7.0 subset, and
 optionally share approved records through a private installation.
 
+## Garden of Generations
+
+Choose **Enter the Garden** in Atlas. Select a relative to follow their branch, or open the central flower to read their journal. **Follow the butterfly** looks for connections among the people you can see. Slide the **River of Time** and select the year to explore dated lives. **Present** returns to all records.
+
+For shared stories, apply migration 009 and use private database mode. The [garden guide](docs/GARDEN.md) covers invitations, living profiles and memory approval. The [GEDCOM matrix](docs/GEDCOM.md#exchange-coverage) describes GEDZIP and the current validation limits.
+
 ## Local setup
 
 Use Node.js 22 or newer and PostgreSQL. The default is a trusted single-user

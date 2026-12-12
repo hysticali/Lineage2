@@ -14,7 +14,7 @@ function scalar(parent, tag, value) { replace(parent, [tag], value == null || va
 function dateNode(value) {
   const atom = '(?:(?:[0-9]{1,2} )?(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC) )?[0-9]+(?: BCE)?';
   const pattern = new RegExp(`^(?:(?:ABT |CAL |EST |BEF |AFT )?${atom}|BET ${atom} AND ${atom}|FROM ${atom}(?: TO ${atom})?|TO ${atom})$`);
-  return pattern.test(value) ? node('DATE', value) : node('DATE', '', [node('PHRASE', value)]);
+  return pattern.test(value) || require('../domain/gedcom7/validate').dateValid(value) ? node('DATE', value) : node('DATE', '', [node('PHRASE', value)]);
 }
 
 function buildGedcom(snapshot) {
@@ -263,5 +263,12 @@ function buildGedcom(snapshot) {
   return { source, warnings: [...new Set(warnings)], people: data.persons.length, families: data.families.length, sources: data.sources.length };
 }
 
-async function exportGedcom(pool, treeId) { return buildGedcom(await readBackup(pool, treeId)); }
+async function exportGedcom(pool, treeId) {
+  const snapshot=await readBackup(pool,treeId)
+  const result=buildGedcom(snapshot)
+  const files=new Map(snapshot.tables.media_files.map(f=>[f.id,f.file_reference]))
+  result.media=snapshot.tables.media_blobs.map(b=>({name:files.get(b.media_file_id),data:Buffer.from(b.content.slice(2),'hex').toString('base64')}))
+  for(const f of result.media){try{f.name=decodeURIComponent(f.name)}catch{}}
+  return result
+}
 module.exports = { buildGedcom, exportGedcom, dateNode };

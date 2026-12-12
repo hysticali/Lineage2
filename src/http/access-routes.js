@@ -77,7 +77,8 @@ function installAccess(app, repository, config) {
     const role = config.mode === 'local' ? 'OWNER' : await access.memberRole(pool, request.params.treeId, request.actor.id);
     if (!role) throw new InputError('Tree not found', 404);
     request.treeRole = role;
-    if (role === 'VIEWER' && (!['GET', 'HEAD'].includes(request.method) || !publicReads.has(request.path.replace(/\/$/, '')))) throw new InputError('This tree role permits only the public read-only view', 403);
+    if (role === 'CONTRIBUTOR' && /^\/garden(?:\/|$)/.test(request.path)) return next();
+    if (['VIEWER','CONTRIBUTOR'].includes(role) && (!['GET', 'HEAD'].includes(request.method) || !publicReads.has(request.path.replace(/\/$/, '')))) throw new InputError('This tree role permits only the public read-only view', 403);
     next();
   });
   app.use('/api/trees/:treeId/access', express.json({ limit: '16kb' }), (request, _response, next) => {
@@ -107,11 +108,11 @@ function installAccess(app, repository, config) {
     await access.revoke(pool, request.params.treeId, request.actor, kind, request.params.id); response.json({ revoked: true });
   });
   return {
-    permissions(role = 'OWNER') { return { mode: config.mode, role, canEdit: role !== 'VIEWER', canManage: config.mode === 'private' && role === 'OWNER' }; },
+    permissions(role = 'OWNER') { return { mode: config.mode, role, canEdit: ['EDITOR','OWNER'].includes(role), canManage: config.mode === 'private' && role === 'OWNER' }; },
     async role(request, treeId, minimum = 'VIEWER') {
       const role = config.mode === 'local' ? 'OWNER' : await access.memberRole(pool, treeId, request.actor.id);
       if (!role) throw new InputError('Tree not found', 404);
-      if (minimum === 'EDITOR' && role === 'VIEWER') throw new InputError('Editor permission is required', 403);
+      if (minimum === 'EDITOR' && !['EDITOR','OWNER'].includes(role)) throw new InputError('Editor permission is required', 403);
       return role;
     },
   };

@@ -200,3 +200,19 @@ test('native extended facts and media metadata round trip without taking over fo
     assert.equal((again.match(/_ROOTLINE_FACT Uncertain assertion/g) || []).length, 1);
   } finally { await db.stop(); }
 });
+
+test('GEDZIP attachments are bound to preview and survive database export', async()=>{
+ const db=await startPostgres()
+ try{
+ await runMigrations(db.pool)
+ const app=createApp({repository:new TreeRepository(db.pool)})
+ const {pack,unpack}=require('../../src/domain/gedzip')
+ const media=[{name:'photos/register.jpg',data:'AAECAA=='}]
+ const preview=(await request(app).post('/api/gedcom/preview').send({source:fixture,media}).expect(200)).body
+ const payload={source:fixture,media,requestId:randomUUID(),name:'Test',filename:'test.gdz',checksum:preview.checksum,mediaChecksum:preview.mediaChecksum,rootReference:preview.roots[0].reference}
+ await request(app).post('/api/gedcom/import').send({...payload,media:[]}).expect(409)
+ const {treeId}=(await request(app).post('/api/gedcom/import').send(payload).expect(201)).body
+ const exported=(await request(app).get('/api/trees/'+treeId+'/gedcom').expect(200)).body
+ assert.deepEqual(unpack(pack(exported.source,exported.media)).media,media)
+ }finally{await db.stop()}
+})

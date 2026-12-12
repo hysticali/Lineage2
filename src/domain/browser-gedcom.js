@@ -12,8 +12,7 @@ function dateNode(value) {
   const trimmed = String(value).trim();
   if (!trimmed) return null;
   // GEDCOM 7 DATE accepts exact/approximate calendar forms; arbitrary prose uses PHRASE.
-  const exact = /^(?:(?:ABT|CAL|EST|BEF|AFT)\s+)?(?:\d{1,2}\s+)?(?:(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s+)?\d{1,4}(?:\s+BCE)?$/i;
-  if (exact.test(trimmed)) return makeNode('DATE', trimmed.toUpperCase());
+  if (require('./gedcom7/validate').dateValid(trimmed.toUpperCase())) return makeNode('DATE', trimmed.toUpperCase());
   return makeNode('DATE', '', [makeNode('PHRASE', trimmed)]);
 }
 
@@ -133,9 +132,9 @@ function importBrowserGedcom(source, rootReference = null) {
   const chosenRef = rootReference || plan.report.preferredRoot;
   const rootNode = plan.individuals.find((n) => (n.xref || `line:${n.line}`) === chosenRef) || plan.individuals[0];
   const rootId = idByNode.get(rootNode);
-  const archive = { rootId, family, families };
+  const archive = { rootId, family, families, gedcomSource: source };
   validateArchive(archive);
-  return { archive, report: plan.report };
+  return { archive, report: plan.report, gedcomOrder: [...idByNode.values()] };
 }
 
 function buildExportFamilies(archive) {
@@ -277,6 +276,10 @@ function exportBrowserGedcom(archive) {
   }
 
   records.push(makeNode('TRLR'));
+  if(archive.gedcomSource){
+    const { archive: original, gedcomOrder }=importBrowserGedcom(archive.gedcomSource);
+    return require("./gedcom7/overlay")(archive,{...original,gedcomOrder},planGedcom(archive.gedcomSource),records,people,refs,families);
+  }
   const serialized = serializeGedcom(records);
   return {
     source: serialized.startsWith('\uFEFF') ? serialized : `\uFEFF${serialized}`,

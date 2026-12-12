@@ -2,6 +2,8 @@ const path = require('node:path');
 const esbuild = require('esbuild');
 
 esbuild.build({
+  loader: { '.webp': 'file' },
+  banner: { js: require("./gedcom-notice") },
   entryPoints: [path.resolve(__dirname, '../frontend/main.jsx')],
   bundle: true,
   outfile: path.resolve(__dirname, '../assets/app.js'),

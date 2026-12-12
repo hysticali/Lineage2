@@ -1,6 +1,7 @@
 import React from "react";
 import * as ReactDOM from "react-dom/client";
 import "./styles.css";
+import Garden from "./Garden";
 
 import { loadFamilyData, savePerson, listTrees } from './data';
 import { readJson } from './http';
@@ -53,6 +54,7 @@ function readInitialChartView(searchParams) {
 // ─── APP ──────────────────────────────────────────────────────────────────────
 function App({ source, trees, onSelectTree, accountControl }) {
   const canEdit = source.permissions?.canEdit !== false;
+  const [inGarden, enterGarden] = React.useState(false);
   const privateMode = ['private', 'shared'].includes(source.permissions?.mode);
   const [storage] = React.useState(() => {
     if (!privateMode) {
@@ -572,13 +574,14 @@ function App({ source, trees, onSelectTree, accountControl }) {
           </select></label> : <span className="workspace-tree-name">{activeTreeName}</span>}
         <span className="workspace-count">{stats.total} {stats.total === 1 ? 'person' : 'people'}</span>
         <nav className="workspace-actions" aria-label="Workspace">
+          <button className="enter-garden" onClick={()=>enterGarden(true)}>✧ Enter the Garden</button>
           <button onClick={() => setPanel('people')} title="Find a person (/ or Ctrl+K)" aria-keyshortcuts="/ Control+k Meta+k">Find person <kbd aria-hidden="true">/</kbd></button>
           <button onClick={() => openTools()}>Tree tools</button>
           {accountControl}
         </nav>
       </div>
       <div className="workspace-status" role="region" aria-label="Archive status">
-        <span className="source-badge">{source.shared || !canEdit ? 'Read only' : privateMode ? 'Private workspace' : source.mode === 'database' ? 'Local database' : 'Browser archive'}</span>
+        <span className="source-badge">{source.permissions?.role === "CONTRIBUTOR" ? "Garden contributor" : source.shared || !canEdit ? 'Read only' : privateMode ? 'Private workspace' : source.mode === 'database' ? 'Local database' : 'Browser archive'}</span>
         <span role="status" className={draft || saveStatus.startsWith('Not saved') || status.includes('failed') ? 'notice' : ''}>{status}</span>
         {draft && <button onClick={() => openTools('browser')}>Review draft</button>}
         {saveStatus.startsWith('Not saved') && <button onClick={() => openTools('browser')}>Back up now</button>}
@@ -605,7 +608,7 @@ function App({ source, trees, onSelectTree, accountControl }) {
             </div>
             <div className="view-switch theme-switch" role="group" aria-label="Chart theme">
               <button type="button" aria-label="Midnight Atlas wheel view" aria-pressed={chartView === 'atlas'} onClick={() => handleSelectChartView('atlas')}>Atlas</button>
-              <button type="button" aria-label="Botanical Garden flower view" aria-pressed={chartView === 'garden'} onClick={() => handleSelectChartView('garden')}>Garden</button>
+              <button type="button" aria-label="Botanical Garden flower view" aria-pressed={chartView === 'garden'} onClick={() => handleSelectChartView('garden')}>Flower chart</button>
             </div>
           </div>
         </div>
@@ -651,6 +654,7 @@ function App({ source, trees, onSelectTree, accountControl }) {
       {!mobile && <aside className="app-sidebar" aria-label="Person details">{details}</aside>}
     </main>
     <footer className="workspace-footer">Rootline · {activeTreeName}</footer>
+    {inGarden && <Garden source={source} family={family} draft={draft} start={selectedPid||centerId} revision={revision} onSaved={acceptServer} onClose={id=>{enterGarden(false);handleSelectChartView("atlas");handleRecenter(id,true)}} onRecords={id=>{enterGarden(false);handleRecenter(id,true);if(mobile)setPanel("details")}}/>}
     {panel === 'people' && <PeopleDrawer family={family} onSelect={id => handleRecenter(id, true)} onClose={() => setPanel(null)} />}
     {panel === 'tools' && <ToolsDrawer groups={groups} initialGroup={toolGroup} onClose={() => setPanel(null)} />}
     {panel === 'details' && mobile && <Modal title="Person details" variant="drawer" onClose={() => setPanel(null)}><div className="person-details-sheet">{details}</div></Modal>}
@@ -716,7 +720,7 @@ function Bootstrap({ session, shareToken, onSessionChange, accountControl }) {
         setAccessNotice('');
         // Replace the entire mounted workspace when access changes. Never keep
         // editor state or forms alive behind a newly filtered viewer tree.
-        if (next.permissions?.role !== source.permissions?.role || (source.redacted && next.revision !== source.revision)) {
+        if (next.permissions?.role !== source.permissions?.role || (source.redacted && (next.revision !== source.revision || (source.permissions?.role === 'CONTRIBUTOR' && JSON.stringify(next.family) !== JSON.stringify(source.family))))) {
           setSource({ ...next, mode: 'database', ...(shareToken && { shareToken }) });
           setAttempt(value => value + 1);
         }
@@ -735,7 +739,7 @@ function Bootstrap({ session, shareToken, onSessionChange, accountControl }) {
     addEventListener('popstate', pop);
     return () => removeEventListener('popstate', pop);
   }, [treeId, source?.treeId, shareToken]);
-  if (source) return <>{accessNotice && <p role="status" className="account-bar">{accessNotice}</p>}<App key={`${source.treeId}:${source.permissions?.role || 'local'}:${source.redacted ? source.revision : ''}`} source={source} trees={trees} accountControl={accountControl} onSelectTree={(id) => {
+  if (source) return <>{accessNotice && <p role="status" className="account-bar">{accessNotice}</p>}<App key={`${source.treeId}:${source.permissions?.role || 'local'}:${source.redacted ? source.revision + ':' + Object.keys(source.family).join(',') : ''}`} source={source} trees={trees} accountControl={accountControl} onSelectTree={(id) => {
     const url = new URL(location.href);
     url.searchParams.set('tree', id);
     for (const key of ['person', 'view', 'selected']) url.searchParams.delete(key);

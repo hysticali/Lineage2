@@ -88,3 +88,14 @@ mode. An owner/editor can explicitly request `?includePrivate=true`; a viewer
 cannot. `/api/share/:token` and its GEDCOM route always use the filtered subset,
 even when the recipient is signed in as an owner. Local mode is a trusted
 single-user workspace restricted to loopback.
+
+## Garden
+
+All routes below are under `/api/trees/:treeId/garden`. Owners, editors and contributors use the authenticated tree scope. Ordinary viewers and link holders have no access. IDs in garden requests are UUIDs.
+
+- `GET /` returns permitted memories, visit IDs and owner-only contributor grant lists.
+- `GET /photo/:id` serves an authorized JPEG. Use `?small=1` for a preview.
+- `POST /` accepts an action. Use `visit` with a person, or `plant` with a person, story and optional happened, place, photo (base64) and portrait flag. Owner actions include `approve`, `decline` and `withdraw` with a memory ID and `grant` or `revoke` with person and member IDs.
+- `POST /promote` accepts memory, requestId and expectedRevision. The owner receives an updated archive after the transaction.
+
+GEDZIP clients send a media array of name and base64 data with GEDCOM preview and confirmation. Return the preview mediaChecksum with confirmation. The original source endpoint returns the embedded GEDCOM text. Full export includes packaged media separately. Filtered exports omit attachments.

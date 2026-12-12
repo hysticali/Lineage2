@@ -299,3 +299,41 @@ test('invitation role upgrades, request validation guards, locked citations, and
     assert.equal(change.after_snapshot, null);
   });
 });
+
+test('contributor grants, photos, approval, promotion and revocation stay separate from public access', async () => {
+ await fixture(async ({owner, invite, endpoint})=>{
+ const {agent,user}=await invite('gardener','CONTRIBUTOR');
+ const viewer=(await invite('reader','VIEWER')).agent;
+ const url=endpoint+'/garden';
+ const photo=(await require('sharp')({create:{width:8,height:8,channels:3,background:'red'}}).png().toBuffer()).toString('base64');
+ await owner.patch(endpoint+'/people/aria/privacy').send({requestId:randomUUID(),expectedRevision:0,livingStatus:'LIVING',isPublic:false,privateRecord:false}).expect(200);
+ const person=(await owner.get(endpoint+'/family-data')).body.family.aria.uuid;
+ const payload={person,action:'plant',story:'Our secret garden',photo};
+ await agent.post(url).send(payload).expect(403);
+ await owner.post(url).send({person,member:user.id,action:'grant'}).expect(200);
+ assert.equal((await agent.get(endpoint+'/family-data')).body.family.aria.uuid,person);
+ await viewer.get(url).expect(403);
+ await agent.get(endpoint+'/backup').expect(403);
+ await agent.get(endpoint+'/gedcom?includePrivate=true').expect(403);
+ await agent.post(url).send(payload).expect(200);
+ assert.equal((await agent.get(url)).body.memories.length,0);
+ const memory=(await owner.get(url).expect(200)).body.memories[0].id;
+ await agent.post(url).send({memory,action:'approve'}).expect(403);
+ await owner.post(url).send({memory,action:'approve'}).expect(200);
+ await agent.get(url+'/photo/'+memory).expect('Content-Type',/jpeg/).expect(200);
+ assert.equal((await owner.get(endpoint+'/people/aria/records')).body.notes.some(n=>n.text_value.includes(payload.story)),false);
+ await owner.post(url+'/promote').send({memory,requestId:randomUUID(),expectedRevision:1}).expect(200);
+ assert.ok((await owner.get(endpoint+'/people/aria/records')).body.notes.some(n=>n.text_value.includes(payload.story)));
+ await owner.post(url).send({person,member:user.id,action:'revoke'}).expect(200);
+ await agent.get(url+'/photo/'+memory).expect(404);
+ assert.equal((await agent.get(endpoint+'/family-data')).body.family.aria,undefined);
+ const backup=(await owner.get(endpoint+'/backup').expect(200)).body;
+ await owner.post(url).send({person,member:user.id,action:'grant'}).expect(200);
+ await owner.post(url).send({memory,action:'withdraw'}).expect(200);
+ await agent.get(url+'/photo/'+memory).expect(404);
+ await owner.post(endpoint+'/restore').send({backup,expectedRevision:2,requestId:randomUUID()}).expect(200);
+ await owner.get(url+'/photo/'+memory).expect(200);
+ await agent.get(url+'/photo/'+memory).expect(404);
+ assert.equal((await owner.get(url)).body.memories[0].promoted,true);
+ })
+})

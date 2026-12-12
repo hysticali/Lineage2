@@ -143,7 +143,7 @@ people/family/source/media counts, root choices, errors, warnings, and retained
 unsupported structures. Root choices use a bounded name filter so large archives
 do not render every person as a dropdown option. The browser rejects invalid
 UTF-8. Limits are 20 MB, 100,000 people, 1,000,000 lines, and 64 levels. GEDCOM
-5.5.1 and GEDZIP are outside this release.
+5.5.1 remains unsupported. GEDZIP support and limits are described in [the exchange contract](GEDCOM.md).
 
 The default creates a separate tree with fresh UUIDs. Original source bytes,
 filename, checksum, header, raw structures, and scoped cross references remain
@@ -322,7 +322,7 @@ The final complete run passed 16 unit, 35 real PostgreSQL integration, and 45
 Chromium browser tests. The [completion audit](VERIFICATION.md) maps each roadmap
 requirement to its implementation and verification evidence.
 
-Known limits: GEDCOM 7.0 subset only; no GEDZIP, email delivery, MFA, email password
+Known limits: GEDCOM 7.0 subset only; no email delivery, MFA, email password
 recovery, automatic backup scheduler, automatic history pruning, or external
 deployment. Privacy approval is manual and editors are trusted with the full
 tree. Full snapshots can make attachment-heavy history large. Performance

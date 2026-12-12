@@ -8,9 +8,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const entityTables = ['persons', 'person_names', 'families', 'places', 'facts', 'notes', 'repositories', 'sources', 'citations', 'media_objects', 'extension_nodes'];
 const originalTables = ['entities', 'import_jobs', ...entityTables, 'family_partners', 'family_children', 'media_files', 'identifiers', 'restrictions', 'import_xrefs', 'media_links', 'media_blobs'];
 const versionTwoTables = [...originalTables, 'gedcom_documents', 'gedcom_nodes'];
-const tables = [...versionTwoTables, 'gedcom_fragments'];
+const tables = [...versionTwoTables, 'gedcom_fragments', 'garden_memories'];
 const snapshotData = snapshot => Object.fromEntries(tables.map(table => [table, Object.hasOwn(snapshot.tables, table) ? snapshot.tables[table] : []]));
 const references = {
+  garden_memories: { person_id: 'persons' },
   entities: { tree_id: 'tree' },
   import_jobs: { tree_id: 'tree' },
   persons: { id: 'entities', created_from_import_id: 'import_jobs' },
@@ -53,6 +54,7 @@ async function snapshotTree(client, treeId) {
     else if (table === 'media_files' || table === 'media_links') condition = 'r.media_object_id IN (SELECT id FROM entities WHERE tree_id = $1)';
     else if (table === 'media_blobs') condition = 'r.media_file_id IN (SELECT f.id FROM media_files f JOIN entities e ON e.id = f.media_object_id WHERE e.tree_id = $1)';
     else if (table === 'gedcom_documents') condition = 'r.import_job_id IN (SELECT id FROM import_jobs WHERE tree_id = $1)';
+    else if (table === 'garden_memories') condition = 'r.person_id IN (SELECT id FROM entities WHERE tree_id=$1)';
     else if (table === 'gedcom_fragments') condition = 'r.owner_entity_id IN (SELECT id FROM entities WHERE tree_id = $1)';
     else condition = 'r.entity_id IN (SELECT id FROM entities WHERE tree_id = $1)';
     const order = orderBy[table] || 'r.id';
@@ -90,6 +92,16 @@ function validateSnapshot(snapshot) {
   if (snapshot.tree.root_person_id && !ids.persons.has(snapshot.tree.root_person_id)) throw new InputError('Backup root person is missing');
   for (const person of data.persons) {
     if ((person.living_status !== undefined && !['UNKNOWN', 'LIVING', 'DECEASED'].includes(person.living_status)) || (person.is_public !== undefined && typeof person.is_public !== 'boolean') || (person.is_public && person.living_status !== 'DECEASED')) throw new InputError('Invalid living status or publication approval in backup');
+  }
+  for (const m of data.garden_memories) {
+    if (!m.id || !m.person_id || !['pending','approved','declined','withdrawn'].includes(m.status) ||
+        typeof m.story !== 'string' || !m.story.trim() || m.story.length > 5000 ||
+        typeof m.author !== 'string' || typeof m.promoted !== 'boolean' || typeof m.portrait !== 'boolean' ||
+        (m.photo == null) !== (m.preview == null)) throw new InputError('Invalid garden memory');
+    for (const photo of [m.photo,m.preview]) {
+      if (photo != null && (typeof photo !== 'string' || photo.length > 20971522 || photo.length % 2 !== 0 ||
+          !/^\\xffd8ff[0-9a-f]+ffd9$/i.test(photo))) throw new InputError('Invalid memory photo');
+    }
   }
   const files = new Map(data.media_files.map(f => [f.id, f]));
   let bytes = 0;
@@ -155,7 +167,7 @@ async function installSnapshot(client, snapshot, { existing = false } = {}) {
   data.persons = data.persons.map(row => ({ living_status: 'UNKNOWN', is_public: false, ...row }));
   // Source repositories precede sources; places precede facts; self-linked
   // extensions are inserted in parent order, independent of backup row order.
-  const order = ['entities', 'import_jobs', 'persons', 'person_names', 'families', 'places', 'facts', 'notes', 'repositories', 'sources', 'citations', 'media_objects', 'family_partners', 'family_children', 'media_files', 'identifiers', 'restrictions', 'import_xrefs', 'media_links', 'media_blobs', 'gedcom_documents', 'gedcom_nodes', 'gedcom_fragments'];
+  const order = ['entities', 'import_jobs', 'persons', 'person_names', 'families', 'places', 'facts', 'notes', 'repositories', 'sources', 'citations', 'media_objects', 'family_partners', 'family_children', 'media_files', 'identifiers', 'restrictions', 'import_xrefs', 'media_links', 'media_blobs', 'gedcom_documents', 'gedcom_nodes', 'gedcom_fragments', 'garden_memories'];
   for (const table of order) await insertRows(client, table, data[table]);
   const inserted = new Set();
   let pending = [...data.extension_nodes];

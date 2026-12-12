@@ -3,16 +3,18 @@ const { InputError, resolvePerson } = require('./edit-tree');
 const { serializeGedcom } = require('../domain/gedcom');
 const { dateNode } = require('./export-gedcom');
 
-async function publicArchive(pool, treeId, label = null) {
-  const client = await pool.connect();
+async function publicArchive(pool, treeId, label = null, contributor = null, transaction = null) {
+  const client = transaction || await pool.connect();
   try {
-    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    if (!transaction) await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     const archive = await new TreeRepository(client, { inTransaction: true }).getWheelFamilyData(treeId);
     if (!archive) throw new InputError('Tree not found', 404);
     const allowed = (await client.query(`SELECT p.id, n.id AS name_id FROM persons p JOIN entities e ON e.id = p.id
       JOIN person_names n ON n.person_id = p.id AND n.is_primary
-      WHERE e.tree_id = $1 AND p.living_status = 'DECEASED' AND p.is_public
-        AND NOT EXISTS (SELECT 1 FROM restrictions r WHERE r.entity_id IN (p.id, n.id))`, [treeId])).rows;
+      WHERE e.tree_id = $1 AND ((p.living_status = 'DECEASED' AND p.is_public) OR
+        (p.living_status='LIVING' AND EXISTS (SELECT 1 FROM garden_grants g JOIN tree_memberships m USING(tree_id,user_id)
+        WHERE g.person_id=p.id AND g.tree_id=$1 AND g.user_id=$2 AND m.role='CONTRIBUTOR')))
+        AND NOT EXISTS (SELECT 1 FROM restrictions r WHERE r.entity_id IN (p.id, n.id))`, [treeId, contributor])).rows;
     const eligible = new Set(allowed.map(p => p.id));
     const restricted = new Set((await client.query('SELECT r.entity_id FROM restrictions r JOIN entities e ON e.id = r.entity_id WHERE e.tree_id = $1', [treeId])).rows.map(r => r.entity_id));
     const facts = (await client.query(`SELECT f.person_id, f.id, f.gedcom_tag, f.date_original, f.place_id, p.name AS place_name
@@ -55,11 +57,11 @@ async function publicArchive(pool, treeId, label = null) {
     const result = { treeId, treeName: label || 'Shared family archive', revision: archive.revision, rootId, family, families,
       aliases: Object.fromEntries(Object.entries(archive.aliases || {}).filter(([, id]) => Object.hasOwn(family, id))),
       visiblePeople, redacted: true,
-      privacyNotice: 'Read-only view: only explicitly shared deceased people and approved basic details are shown. Living, unknown, restricted, and unreviewed people are withheld. Notes, sources, citations, media, and recovery data are private.',
+      privacyNotice: contributor ? 'Includes individually granted living profiles. Only approved deceased profiles are exported.' : 'Read-only view: only explicitly shared deceased people and approved basic details are shown. Living, unknown, restricted, and unreviewed people are withheld. Notes, sources, citations, media, and recovery data are private.',
     };
-    await client.query('COMMIT'); return result;
-  } catch (error) { await client.query('ROLLBACK'); throw error; }
-  finally { client.release(); }
+    if (!transaction) await client.query('COMMIT'); return result;
+  } catch (error) { if (!transaction) await client.query('ROLLBACK'); throw error; }
+  finally { if (!transaction) client.release(); }
 }
 
 function publicGedcom(archive) {
@@ -107,6 +109,7 @@ async function setPrivacy(client, treeId, request) {
   const confidential = await client.query("SELECT 1 FROM restrictions WHERE entity_id = $1 AND restriction IN ('CONFIDENTIAL', 'LOCKED')", [id]);
   if (request.isPublic && confidential.rowCount) throw new InputError('Imported confidential or locked restrictions must remain private');
   await client.query('UPDATE persons SET living_status = $1, is_public = $2 WHERE id = $3', [request.livingStatus, request.isPublic, id]);
+  if (request.privateRecord || request.livingStatus !== 'LIVING') await client.query('DELETE FROM garden_grants WHERE person_id=$1', [id]);
   if (request.privateRecord) await client.query("INSERT INTO restrictions (entity_id, restriction) VALUES ($1, 'PRIVACY') ON CONFLICT DO NOTHING", [id]);
   else await client.query("DELETE FROM restrictions WHERE entity_id = $1 AND restriction = 'PRIVACY'", [id]);
   return id;

@@ -140,6 +140,9 @@ async function mergePeople(client, treeId, request, snapshot, archive) {
   }
   await client.query('UPDATE extension_nodes SET parent_entity_id = $1 WHERE parent_entity_id = $2', [keep, other]);
   await client.query('UPDATE trees SET root_person_id = $1 WHERE id = $3 AND root_person_id = $2', [keep, other, treeId]);
+  // Combining identities must never extend a named living-profile grant.
+  await client.query('DELETE FROM garden_grants WHERE person_id IN ($1,$2)', [keep,other]);
+  await client.query('UPDATE garden_memories SET person_id=$1 WHERE person_id=$2', [keep,other]);
   await client.query('DELETE FROM entities WHERE id = $1', [other]);
   await assertNoCycles(client, treeId);
   return plan;

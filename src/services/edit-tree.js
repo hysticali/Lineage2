@@ -292,6 +292,9 @@ async function mutateTree(pool, treeId, request, action, context = {}) {
       await linkRelative(client, treeId, personId, request);
     } else if (action === 'migrate-local') {
       await migrateLocal(client, treeId, before, request.archive);
+    } else if (action === 'plant-record') {
+      if (actorRole !== 'OWNER') throw new InputError('Owner required',403);
+      personId = await require('../http/garden').promote(client,treeId,request.memory);
     } else if (action === 'edit-record') {
       ({ personId, recordId } = await require('./person-records').editRecord(client, treeId, request));
     } else if (action === 'merge-people') {
@@ -310,6 +313,7 @@ async function mutateTree(pool, treeId, request, action, context = {}) {
       }
       validateSnapshot(snapshot);
       if (snapshot.tree.id !== treeId) throw new InputError('Backup belongs to a different tree');
+      if (actorRole !== 'OWNER' && (snapshot.tables.garden_memories?.length || beforeSnapshot.tables.garden_memories?.length)) throw new InputError('Restoring memories requires owner permission',403);
       await installSnapshot(client, snapshot, { existing: true });
       await assertNoCycles(client, treeId);
     } else throw new InputError('Unsupported edit action');

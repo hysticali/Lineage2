@@ -100,7 +100,7 @@ async function changePassword(pool, user, input) {
 }
 async function createInvitation(pool, treeId, actor, input) {
   const name = username(input.username);
-  if (!['EDITOR', 'VIEWER'].includes(input.role)) throw new InputError('Choose editor or viewer');
+  if (!['EDITOR', 'CONTRIBUTOR', 'VIEWER'].includes(input.role)) throw new InputError('Choose editor, contributor or viewer');
   const days = input.days ?? 7;
   if (!Number.isInteger(days) || days < 1 || days > 30) throw new InputError('Invitation lifetime must be 1–30 days');
   return transaction(pool, async client => {
@@ -136,21 +136,23 @@ async function acceptInvitation(pool, token, actor, input = {}) {
     if (user.username !== invitation.invitee_username) throw new InputError('Sign in as the invited account', 403);
     await client.query(`INSERT INTO tree_memberships (tree_id, user_id, role) VALUES ($1, $2, $3)
       ON CONFLICT (tree_id, user_id) DO UPDATE SET role = CASE
-        WHEN tree_memberships.role = 'OWNER' OR (tree_memberships.role = 'EDITOR' AND EXCLUDED.role = 'VIEWER') THEN tree_memberships.role
+        WHEN tree_memberships.role = 'OWNER' OR tree_memberships.role = 'EDITOR' OR EXCLUDED.role = 'VIEWER' THEN tree_memberships.role
         ELSE EXCLUDED.role
       END`, [invitation.tree_id, user.id, invitation.role]);
+    if (invitation.role === 'EDITOR') await client.query('DELETE FROM garden_grants WHERE tree_id=$1 AND user_id=$2', [invitation.tree_id,user.id]);
     await client.query('UPDATE tree_invitations SET accepted_by = $1, accepted_at = current_timestamp WHERE id = $2', [user.id, invitation.id]);
     await audit(client, user.id, invitation.tree_id, 'invitation-accepted', { role: invitation.role });
     return { user, treeId: invitation.tree_id };
   });
 }
 async function manageMember(pool, treeId, actor, targetId, role) {
-  if (role !== null && !['OWNER', 'EDITOR', 'VIEWER'].includes(role)) throw new InputError('Invalid tree role');
+  if (role !== null && !['OWNER', 'EDITOR', 'CONTRIBUTOR', 'VIEWER'].includes(role)) throw new InputError('Invalid tree role');
   return transaction(pool, async client => {
     await owner(client, treeId, actor.id);
     const targetRole = await memberRole(client, treeId, targetId);
     if (!targetRole) throw new InputError('Tree member not found', 404);
     if (targetRole === 'OWNER' && role !== 'OWNER' && (await client.query("SELECT user_id FROM tree_memberships WHERE tree_id = $1 AND role = 'OWNER'", [treeId])).rowCount < 2) throw new InputError('A tree must retain at least one owner', 409);
+    if (role !== 'CONTRIBUTOR') await client.query('DELETE FROM garden_grants WHERE tree_id=$1 AND user_id=$2', [treeId,targetId]);
     if (role) await client.query('UPDATE tree_memberships SET role = $1 WHERE tree_id = $2 AND user_id = $3', [role, treeId, targetId]);
     else await client.query('DELETE FROM tree_memberships WHERE tree_id = $1 AND user_id = $2', [treeId, targetId]);
     if (targetRole === 'OWNER' && role !== 'OWNER') {

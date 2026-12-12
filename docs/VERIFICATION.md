@@ -115,7 +115,7 @@ The deliverable is a local application with tested private-hosting capability;
 no public/provider deployment or email message was performed. External TLS/proxy
 setup remains an operator task and the guide labels that boundary. There is no
 MFA, email password recovery, backup scheduler, automatic history pruning,
-GEDZIP, or GEDCOM 5.5.1 support in this release. Manual publication approval
+or GEDCOM 5.5.1 support in this release. Manual publication approval
 trusts owners/editors to inspect the basic detail values they share. Previously
 downloaded files cannot be recalled. Browser checks run in Chromium; benchmark
 results exclude network, database transfer, and browser rendering.

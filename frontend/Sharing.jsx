@@ -54,7 +54,7 @@ export default function Sharing({ treeId }) {
         <h3>Invite a collaborator</h3>
         <form onSubmit={e => create(e, 'invitations')}><fieldset className="person-fields" disabled={busy}>
           <label>Invited username<input required name="username" minLength={3} maxLength={80} /></label>
-          <label>Invitation role<select name="role"><option value="VIEWER">Viewer: approved details only</option><option value="EDITOR">Editor: full tree and editing</option></select></label>
+          <label>Invitation role<select name="role"><option value="CONTRIBUTOR">Contributor · Garden memories</option><option value="VIEWER">Viewer: approved details only</option><option value="EDITOR">Editor: full tree and editing</option></select></label>
           <label>Invitation days<input name="days" type="number" required min={1} max={30} defaultValue={7} /></label>
           <button type="submit">Create invitation link</button>
         </fieldset></form>
@@ -74,5 +74,5 @@ export default function Sharing({ treeId }) {
 function Member({ member, busy, onReview }) {
   const [role, setRole] = React.useState(member.role);
   React.useEffect(() => setRole(member.role), [member.role]);
-  return <div className="recovery-entry"><strong>{member.username}</strong><div className="toolbar"><label>Role for {member.username}<select value={role} disabled={busy} onChange={e => setRole(e.target.value)}><option value="OWNER">Owner</option><option value="EDITOR">Editor</option><option value="VIEWER">Viewer</option></select></label><button disabled={busy || role === member.role} onClick={() => onReview(role)}>Review role for {member.username}</button><button disabled={busy} onClick={() => onReview(null)}>Remove {member.username}</button></div></div>;
+  return <div className="recovery-entry"><strong>{member.username}</strong><div className="toolbar"><label>Role for {member.username}<select value={role} disabled={busy} onChange={e => setRole(e.target.value)}><option value="OWNER">Owner</option><option value="EDITOR">Editor</option><option value="CONTRIBUTOR">Contributor · Garden memories</option><option value="VIEWER">Viewer</option></select></label><button disabled={busy || role === member.role} onClick={() => onReview(role)}>Review role for {member.username}</button><button disabled={busy} onClick={() => onReview(null)}>Remove {member.username}</button></div></div>;
 }

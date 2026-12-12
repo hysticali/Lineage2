@@ -115,6 +115,8 @@ async function main() {
   await fs.mkdir(assetsDir, { recursive: true });
 
   await esbuild.build({
+    loader: { '.webp': 'file' },
+    banner: { js: require("./gedcom-notice") },
     entryPoints: [path.join(root, 'frontend/main.jsx')],
     bundle: true,
     outfile: path.join(assetsDir, 'app.js'),

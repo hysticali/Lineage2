@@ -67,7 +67,7 @@ function parseGedcom(source) {
   const gedc = children(head, 'GEDC');
   const versions = children(gedc[0], 'VERS');
   const version = versions[0]?.value;
-  if (gedc.length !== 1 || versions.length !== 1 || !/^7\.0(?:\.\d+)?$/.test(version || '')) throw new GedcomError('This release accepts GEDCOM 7.0 UTF-8 files; GEDCOM 5.5.1 and GEDZIP are not supported');
+  if (gedc.length !== 1 || versions.length !== 1 || !/^7\.0(?:\.\d+)?$/.test(version || '')) throw new GedcomError('This release accepts GEDCOM 7.0 UTF-8 files; GEDCOM 5.5.1 is not supported');
   for (const node of pointers) if (!xrefs.has(node.pointer)) throw new GedcomError(`Line ${node.line}: missing pointer target ${node.pointer}`);
   const warnings = [];
   if (!source.startsWith('\uFEFF')) warnings.push('The recommended UTF-8 byte-order mark is absent.');

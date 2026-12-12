@@ -6,7 +6,7 @@ const { planLocalMigration } = require('./domain/local-migration');
 const { readPersonRecords } = require('./services/person-records');
 const { readBackup, validateSnapshot, restoreNewTree } = require('./services/tree-backup');
 const { planGedcom } = require('./domain/gedcom-plan');
-const { importGedcom, previewExistingGedcom } = require('./services/import-gedcom');
+const { mediaDigest, importGedcom, previewExistingGedcom } = require('./services/import-gedcom');
 const { exportGedcom } = require('./services/export-gedcom');
 const { createHash, randomUUID } = require('node:crypto');
 const { duplicateCandidates, previewMerge } = require('./services/merge-people');
@@ -38,6 +38,7 @@ function createApp({ repository, staticDir = path.resolve(__dirname, '..'), auth
   const access = installAccess(app, repository, config);
   const mutate = (request, treeId, body, action) => mutateTree(repository.pool, treeId, body, action, { actor: request.actor, privateMode: config.mode === 'private' });
   app.use(express.json({ limit: '50mb' }));
+  require('./http/garden')(app, repository.pool, mutate);
   app.use('/assets', express.static(path.join(staticDir, 'assets')));
 
   app.get('/api/health', async (_request, response) => {
@@ -50,7 +51,7 @@ function createApp({ repository, staticDir = path.resolve(__dirname, '..'), auth
     const result = [];
     for (const tree of trees) {
       const role = config.mode === 'local' ? 'OWNER' : tree.access_role;
-      if (role === 'VIEWER') {
+      if (['VIEWER','CONTRIBUTOR'].includes(role)) {
         const data = await publicArchive(repository.pool, tree.id);
         result.push({ id: tree.id, name: data.treeName, root_person_name: data.family[data.rootId].name, people_count: data.visiblePeople, access_role: role });
       } else result.push({ ...tree, access_role: role });
@@ -62,7 +63,7 @@ function createApp({ repository, staticDir = path.resolve(__dirname, '..'), auth
     const source = request.body?.source;
     if (typeof source !== 'string') return response.status(400).json({ error: 'GEDCOM source text is required' });
     const plan = planGedcom(source);
-    response.json({ ...plan.report, checksum: createHash('sha256').update(source, 'utf8').digest('hex') });
+    response.json({ ...plan.report, ...mediaDigest(request.body.media), checksum: createHash('sha256').update(source, 'utf8').digest('hex') });
   });
 
   app.post('/api/gedcom/import', async (request, response) => {
@@ -73,7 +74,7 @@ function createApp({ repository, staticDir = path.resolve(__dirname, '..'), auth
     if (!UUID_PATTERN.test(request.params.treeId)) return response.status(400).json({ error: 'Invalid tree ID' });
     const source = request.body?.source;
     if (typeof source !== 'string') return response.status(400).json({ error: 'GEDCOM source text is required' });
-    response.json(await previewExistingGedcom(repository.pool, request.params.treeId, source));
+    response.json({...await previewExistingGedcom(repository.pool, request.params.treeId, source), ...mediaDigest(request.body.media)});
   });
 
   app.post('/api/trees/:treeId/gedcom/import', async (request, response) => {
@@ -84,7 +85,7 @@ function createApp({ repository, staticDir = path.resolve(__dirname, '..'), auth
   app.get('/api/trees/:treeId/gedcom', async (request, response) => {
     if (!UUID_PATTERN.test(request.params.treeId)) return response.status(400).json({ error: 'Invalid tree ID' });
     if (config.mode === 'private' && request.query.includePrivate !== 'true') return response.json(publicGedcom(await publicArchive(repository.pool, request.params.treeId)));
-    if (request.treeRole === 'VIEWER') return response.status(403).json({ error: 'Private export requires editor permission' });
+    if (['VIEWER','CONTRIBUTOR'].includes(request.treeRole)) return response.status(403).json({ error: 'Private export requires editor permission' });
     response.set('Cache-Control', 'private, no-store').json(await exportGedcom(repository.pool, request.params.treeId));
   });
 
@@ -119,7 +120,7 @@ function createApp({ repository, staticDir = path.resolve(__dirname, '..'), auth
     const result = await repository.pool.query(`SELECT d.source_text, j.source_filename FROM gedcom_documents d JOIN import_jobs j ON j.id = d.import_job_id
       WHERE j.tree_id = $1 AND j.id = $2`, [request.params.treeId, request.params.importId]);
     if (!result.rowCount) return response.status(404).json({ error: 'Original source not found' });
-    response.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).attachment(result.rows[0].source_filename).type('application/octet-stream').send(Buffer.from(result.rows[0].source_text, 'utf8'));
+    response.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).attachment(result.rows[0].source_filename.replace(/\.gdz$/i, '.ged')).type('application/octet-stream').send(Buffer.from(result.rows[0].source_text, 'utf8'));
   });
 
   app.get('/api/trees/:treeId', async (request, response) => {
@@ -128,7 +129,7 @@ function createApp({ repository, staticDir = path.resolve(__dirname, '..'), auth
     }
     const tree = await repository.getTree(request.params.treeId);
     if (!tree) return response.status(404).json({ error: 'Tree not found' });
-    if (request.treeRole === 'VIEWER') {
+    if (['VIEWER','CONTRIBUTOR'].includes(request.treeRole)) {
       const data = await publicArchive(repository.pool, tree.id);
       return response.json({ tree: { id: tree.id, name: data.treeName, root_person_id: data.family[data.rootId].uuid || null, root_person_name: data.family[data.rootId].name, people_count: data.visiblePeople, revision: data.revision } });
     }
@@ -185,7 +186,7 @@ function createApp({ repository, staticDir = path.resolve(__dirname, '..'), auth
     }
     const tree = await repository.getTree(request.params.treeId);
     if (!tree) return response.status(404).json({ error: 'Tree not found' });
-    if (request.treeRole === 'VIEWER') {
+    if (['VIEWER','CONTRIBUTOR'].includes(request.treeRole)) {
       const data = await publicArchive(repository.pool, tree.id);
       return response.json({ people: Object.values(data.family).filter(p => !p.placeholder).map(p => ({ id: p.uuid, name: p.name, sex: p.gender || null, reference_id: p.id })) });
     }
@@ -196,7 +197,7 @@ function createApp({ repository, staticDir = path.resolve(__dirname, '..'), auth
     if (!UUID_PATTERN.test(request.params.treeId)) {
       return response.status(400).json({ error: 'Invalid tree ID' });
     }
-    const data = request.treeRole === 'VIEWER' ? await publicArchive(repository.pool, request.params.treeId) : await repository.getWheelFamilyData(request.params.treeId);
+    const data = ['VIEWER','CONTRIBUTOR'].includes(request.treeRole) ? await publicArchive(repository.pool, request.params.treeId, null, request.treeRole === 'CONTRIBUTOR' ? request.actor.id : null) : await repository.getWheelFamilyData(request.params.treeId);
     if (!data) return response.status(404).json({ error: 'Tree not found' });
     return response.json({ ...data, permissions: access.permissions(request.treeRole) });
   });
@@ -205,7 +206,7 @@ function createApp({ repository, staticDir = path.resolve(__dirname, '..'), auth
     const tree = await repository.getDefaultTree(config.mode === 'private' ? request.actor.id : null);
     if (!tree) return response.status(404).json({ error: 'No trees available' });
     const role = await access.role(request, tree.id);
-    const data = role === 'VIEWER' ? await publicArchive(repository.pool, tree.id) : await repository.getWheelFamilyData(tree.id);
+    const data = ['VIEWER','CONTRIBUTOR'].includes(role) ? await publicArchive(repository.pool, tree.id, null, role === 'CONTRIBUTOR' ? request.actor.id : null) : await repository.getWheelFamilyData(tree.id);
     return response.json({ ...data, permissions: access.permissions(role) });
   });
 

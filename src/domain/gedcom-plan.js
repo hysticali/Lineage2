@@ -11,7 +11,7 @@ function planGedcom(source) {
   const parsed = parseGedcom(source);
   const schemaUris = new Map(children(child(parsed.records[0], 'SCHMA'), 'TAG').map(n => { const space = n.value.indexOf(' '); return [n.value.slice(0, space), n.value.slice(space + 1)]; }));
   const ownExtension = (tag, name) => schemaUris.get(tag) === `urn:rootline:gedcom:${name}`;
-  const warnings = [...parsed.warnings], errors = [];
+  const warnings = [...parsed.warnings, ...require("./gedcom7/validate").diagnostics(parsed)], errors = [];
   const seenSchema = new Map(), seenUris = new Map();
   for (const definition of children(child(parsed.records[0], 'SCHMA'), 'TAG')) {
     const match = /^(_[A-Z0-9_]+) ([a-zA-Z][a-zA-Z0-9+.-]*:\S+)$/.exec(definition.value);
