@@ -5,7 +5,7 @@ const { validateArchive } = archiveTools;
 export async function loadFamilyData(treeId = '', options = {}) {
   const lineageMode = document.querySelector('meta[name="lineage-mode"]')?.content;
   if (!treeId && lineageMode === 'static') {
-    const sample = await fetch('/family-data.json', { signal: options.signal });
+    const sample = await fetch('./family-data.json', { signal: options.signal });
     const data = await readJson(sample, 'Sample archive could not be loaded');
     validateArchive(data);
     return { ...data, mode: 'static', treeId: 'static:family-data.json', treeName: 'Sample family archive' };
@@ -16,7 +16,7 @@ export async function loadFamilyData(treeId = '', options = {}) {
   // real backend and must never be treated as permission to show sample data.
   const backendPage = lineageMode === 'database';
   if (!treeId && !backendPage && response.status === 404 && !type.includes('application/json')) {
-    const sample = await fetch('/family-data.json', { signal: options.signal });
+    const sample = await fetch('./family-data.json', { signal: options.signal });
     const data = await readJson(sample, 'Sample archive could not be loaded');
     validateArchive(data);
     return { ...data, mode: 'static', treeId: 'static:family-data.json', treeName: 'Sample family archive' };

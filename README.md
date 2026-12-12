@@ -11,6 +11,10 @@ Choose **Enter the Garden** in Atlas. Select a relative to follow their branch, 
 
 For shared stories, apply migration 009 and use private database mode. The [garden guide](docs/GARDEN.md) covers invitations, living profiles and memory approval. The [GEDCOM matrix](docs/GEDCOM.md#exchange-coverage) describes GEDZIP and the current validation limits.
 
+## GitHub Pages
+
+The public site at https://hysticali.github.io/Lineage2/ serves the root of main. Run `npm run build` before committing frontend changes and include the rebuilt files in `assets/`. Keep sample data fictional. Account features and shared memories require a separate database installation.
+
 ## Local setup
 
 Use Node.js 22 or newer and PostgreSQL. The default is a trusted single-user

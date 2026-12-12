@@ -1,0 +1,14 @@
+# GitHub Pages publishes the static client from the main branch.
+exclude:
+  - db
+  - docs
+  - frontend
+  - scripts
+  - src
+  - tests
+  - package.json
+  - package-lock.json
+  - wrangler.jsonc
+  - README.md
+  - CHANGELOG.md
+  - Projects Notes.md

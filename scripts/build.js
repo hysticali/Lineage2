@@ -8,7 +8,7 @@ esbuild.build({
   bundle: true,
   outfile: path.resolve(__dirname, '../assets/app.js'),
   minify: true,
-  sourcemap: true,
+  sourcemap: 'external',
   define: { 'process.env.NODE_ENV': '"production"' },
   target: ['es2022'],
 }).catch((error) => {

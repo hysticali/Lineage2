@@ -7,7 +7,7 @@ node_modules/
 !.env.example
 
 # Generated build and test output
-/assets/
+/assets/*.map
 /dist/
 /coverage/
 /test-results/

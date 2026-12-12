@@ -131,9 +131,10 @@ async function main() {
 
   const html = await fs.readFile(path.join(root, 'index.html'), 'utf8');
   const staticHtml = html
+    .replace('https://hysticali.github.io/Lineage2/', 'https://lineage2.hysticali.workers.dev/')
     .replace('name="lineage-mode" content="auto"', 'name="lineage-mode" content="static"')
-    .replace('href="/assets/app.css"', `href="/assets/app.css?v=${cssHash}"`)
-    .replace('src="/assets/app.js"', `src="/assets/app.js?v=${jsHash}"`);
+    .replace('href="./assets/app.css"', `href="./assets/app.css?v=${cssHash}"`)
+    .replace('src="./assets/app.js"', `src="./assets/app.js?v=${jsHash}"`);
   await fs.writeFile(path.join(outDir, 'index.html'), staticHtml, 'utf8');
   await fs.writeFile(path.join(outDir, '404.html'), NOT_FOUND_HTML, 'utf8');
   await fs.writeFile(path.join(outDir, 'robots.txt'), ROBOTS_TXT, 'utf8');

@@ -37,6 +37,12 @@ import Legend from "./Legend";
 import InfoPanel from "./InfoPanel";
 import ErrorBoundary from "./ErrorBoundary";
 
+// GitHub Pages serves this repository under a project path without an API.
+const modeTag = document.querySelector('meta[name="lineage-mode"]');
+if (modeTag?.content === 'auto' && location.hostname.endsWith('.github.io')) {
+  modeTag.content = 'static';
+}
+
 const DEFAULT_ZOOM = 1;
 const CHART_VIEW_STORAGE_KEY = 'rootline:chart-view';
 
