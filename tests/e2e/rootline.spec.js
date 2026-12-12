@@ -22,10 +22,14 @@ test('fits the 1000-unit fan into the available chart viewport', async ({ page }
   const hubBox = await page.locator('[data-center-person-id]').boundingBox();
   expect(hubBox.y + hubBox.height / 2).toBeGreaterThan(viewport.y + viewport.height * 0.65);
 
-  // Full 6-ring 180-degree fan fits cleanly at 100%.
+  // At 100% the visible fan fills the viewport, including room for the rim.
   const box = await wheel.boundingBox();
   expect(box?.width).toBeGreaterThan(350);
-  expect(box?.width).toBeLessThanOrEqual(1050);
+  const rim = await wheel.locator('.dial-rim').boundingBox();
+  expect(rim.width).toBeGreaterThan(viewport.width * .5);
+  expect(rim.x).toBeGreaterThanOrEqual(viewport.x);
+  expect(rim.x+rim.width).toBeLessThanOrEqual(viewport.x+viewport.width);
+  expect(rim.y).toBeGreaterThanOrEqual(viewport.y);
 });
 
 test('keeps the chart in 180 degree fan mode', async ({ page }) => {

@@ -1,6 +1,6 @@
 import React from 'react';
 
-export const HUB_ANCHOR_Y = 0.78;
+export const DialContext = React.createContext(null);
 export const ChartHudContext = React.createContext(null);
 
 function clampPan(next, zoom) {
@@ -15,7 +15,17 @@ function clampPan(next, zoom) {
 export default function ChartViewport({ zoom, onZoom, centerKey, children, onBack, canGoBack, onReset }) {
   const viewport = React.useRef(null);
   const [hudHost, setHudHost] = React.useState(null);
-  const [size, setSize] = React.useState(0);
+  const [dial, setDial] = React.useState(null);
+  const [bounds, measureBounds] = React.useState({width:0,height:0});
+  const {width,height} = bounds;
+  // Allow room below for the hub, spouses and any rotated branch.
+  const anchor = dial ? Math.min(.68, (dial.radius+40)/(dial.radius+40+dial.below)) : .78;
+  const size = dial ? 1000 * Math.min(
+    width / (2 * (dial.radius + (width < 660 ? 24 : 84))),
+    height * anchor / (dial.radius + 40),
+    height * (1-anchor) / dial.below,
+    2.45
+  ) : Math.min(width/.96,height/.68,1000);
   // Offsets are SVG units, so zoom and resizing retain the viewed world point.
   const [pan, setPan] = React.useState({ x: 0, y: 0 });
   const [dragging, setDragging] = React.useState(false);
@@ -34,9 +44,7 @@ export default function ChartViewport({ zoom, onZoom, centerKey, children, onBac
 
   React.useLayoutEffect(() => {
     const element = viewport.current;
-    // The 180-degree fan spans ~940 units wide and ~640 units tall (hub near bottom),
-    // so sizing against the fan aspect ratio eliminates unused space below the hub.
-    const measure = () => setSize(Math.min(element.clientWidth / 0.96, element.clientHeight / 0.68, 1000));
+    const measure = () => measureBounds({width:element.clientWidth,height:element.clientHeight});
     measure();
     const observer = new ResizeObserver(measure); observer.observe(element);
     return () => observer.disconnect();
@@ -144,8 +152,8 @@ export default function ChartViewport({ zoom, onZoom, centerKey, children, onBac
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
       onClickCapture={event => { if (suppressClick.current && event.detail) { event.preventDefault(); event.stopPropagation(); suppressClick.current = false; } }}>
       <ChartHudContext.Provider value={hudHost}>
-        <div className="chart-stage" style={{ width: size * zoom, height: size * zoom, marginLeft: pan.x * scale, marginTop: pan.y * scale }}>
-          {children}
+        <div className="chart-stage" style={{ top: anchor*100+"%", width: size * zoom, height: size * zoom, marginLeft: pan.x * scale, marginTop: pan.y * scale }}>
+          <DialContext.Provider value={setDial}>{children}</DialContext.Provider>
         </div>
       </ChartHudContext.Provider>
       <div className="chart-hud" ref={setHudHost} aria-hidden="true" />

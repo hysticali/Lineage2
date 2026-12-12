@@ -4,6 +4,7 @@ import { Bloom, Butterfly, Vines } from "./Bloom";
 import { readJson } from "./http";
 import discovery from "../src/domain/discovery";
 import "./garden.css";
+import {motionOff} from "./Woodland";
 const { year, seed, relatives, atYear } = discovery;
 const now = new Date().getFullYear();
 const empty = { members: [], memories: [], visited: [] };
@@ -210,7 +211,7 @@ export default function Garden({
           person.name + " → " + flight.person.name + " · " + flight.reason,
         );
       },
-      matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 850,
+      motionOff() ? 0 : 850,
     );
     return () => clearTimeout(timer);
   }, [flight]);

@@ -25,12 +25,21 @@ test("Plant a memory from a phone and find it in the greenhouse", async ({
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("http://127.0.0.1:43174/");
+  await page.locator(".enter-garden").waitFor();
+  // Use the site emblem as a portrait in the temporary database.
+  const photo = await page.locator(".workspace-brand svg").screenshot();
   await page.locator(".enter-garden").click();
   await page.locator(".heart").click();
   await page.getByText("Plant a memory", { exact: true }).click();
   await page
     .getByLabel("Memory or photo caption")
     .fill("A day at the botanical garden");
+  await page.locator('input[name="photo"]').setInputFiles({
+    name: "flower.png",
+    mimeType: "image/png",
+    buffer: photo,
+  });
+  await page.locator('input[name="portrait"]').check();
   await page.getByRole("button", { name: "Plant memory" }).click();
   await expect(page.locator(".g-pages article").first()).toContainText(
     "A day at the botanical garden",
@@ -40,4 +49,15 @@ test("Plant a memory from a phone and find it in the greenhouse", async ({
   await expect(page.locator(".g-pages article").first()).toContainText(
     "A day at the botanical garden",
   );
+  await page.keyboard.press("Escape");
+  await page.locator(".g-top button").first().click();
+  const portrait = page.locator(".wheel-svg image");
+  await expect(portrait).toBeVisible();
+  await expect(portrait).toHaveAttribute("href", /garden\/photo\/.+\?small=1$/);
+  await page.getByRole("button", { name: "Person details" }).click();
+  await expect
+    .poll(() =>
+      page.locator(".person-avatar img").evaluate((img) => img.naturalWidth),
+    )
+    .toBeGreaterThan(0);
 });

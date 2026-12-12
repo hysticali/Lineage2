@@ -5,7 +5,7 @@ async function geometry(page) {
   return page.locator('.chart-viewport').evaluate(viewport => {
     const svg = viewport.querySelector('svg'), matrix = svg.getScreenCTM(), box = viewport.getBoundingClientRect();
     const hub = new DOMPoint(500, 500).matrixTransform(matrix);
-    const world = new DOMPoint(box.x + box.width / 2, box.y + box.height * 0.78).matrixTransform(matrix.inverse());
+    const world = new DOMPoint(box.x + box.width / 2, box.y + box.height * 0.68).matrixTransform(matrix.inverse());
     return { hub: { x: hub.x, y: hub.y }, world: { x: world.x, y: world.y }, viewport: { x: box.x, y: box.y, width: box.width, height: box.height }, documentHeight: document.documentElement.scrollHeight, documentWidth: document.documentElement.scrollWidth, scrollY };
   });
 }

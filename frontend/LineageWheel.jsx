@@ -2,7 +2,8 @@ import React from "react";
 import { createPortal } from "react-dom";
 import wheel from "../src/domain/wheel";
 import format from "./format";
-import { ChartHudContext } from "./ChartViewport";
+import { LifeTree } from "./Woodland";
+import { ChartHudContext, DialContext } from "./ChartViewport";
 
 const {
   SIZE,
@@ -26,6 +27,7 @@ const { getInitials, splitDisplayName, truncateLabel, formatLifespan, generation
 
 export default function LineageWheel({
   centerId,
+  portrait,
   family,
   expanded,
   selectedPid,
@@ -131,10 +133,19 @@ export default function LineageWheel({
   const initials = getInitials(center?.name);
   const centerLifespan = formatLifespan(center?.birth, center?.death);
   const { startAngle, sweep } = fanGeometry();
-  const maxGen = Math.max(2, ...wedges.filter((w) => w.person).map((w) => w.generation));
-  const sideR = CENTER_R + Math.min(maxGen, MAX_GEN) * RW + 24;
+  const setDial = React.useContext(DialContext);
+  const maxGen = wedges.reduce((g,w)=>Math.max(g,w.generation),2);
+  const radius = CENTER_R + maxGen * RW;
+  const sideR = radius + 23;
   const maternalLabelPos = polar(CX, CY, sideR, startAngle + 0.14);
   const paternalLabelPos = polar(CX, CY, sideR, startAngle + sweep - 0.14);
+  const below = Math.max(94, (radius+24)*Math.sin(Math.min(Math.abs(wheelRotRad),Math.PI/2))+22);
+  React.useLayoutEffect(()=>{
+    setDial?.({radius,below});
+    return ()=>setDial?.(null);
+  },[setDial,radius,below]);
+  const [broken, setBroken] = React.useState(null);
+  const showPortrait = portrait && portrait !== broken;
 
   const hasVisibleSiblings = React.useMemo(
     () => wedges.some((w) => w.isSibling),
@@ -229,14 +240,21 @@ export default function LineageWheel({
       >
         <defs>
           <linearGradient id="cg" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="hsl(276, 86%, 76%)" />
-            <stop offset="55%" stopColor="hsl(228, 88%, 76%)" />
-            <stop offset="100%" stopColor="hsl(198, 92%, 72%)" />
+            <stop offset="0%" stopColor="#fff4c5" />
+            <stop offset="55%" stopColor="#efc47a" />
+            <stop offset="100%" stopColor="#bc863f" />
           </linearGradient>
           <radialGradient id="hub-sheen" cx="35%" cy="30%" r="70%">
             <stop offset="0%" stopColor="hsl(0, 0%, 100%)" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="hsl(230, 30%, 7%)" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#c6ae77" stopOpacity="0.16" />
           </radialGradient>
+          <clipPath id="atlas-portrait"><circle cx={CX} cy={CY-19} r="37"/></clipPath>
+          {Array.from({length:MAX_GEN},(_,i)=><radialGradient key={i} id={'ring'+(i+1)} gradientUnits="userSpaceOnUse" cx={CX} cy={CY} r={CENTER_R+(i+1)*RW}>
+            <stop offset={(CENTER_R+i*RW)/(CENTER_R+(i+1)*RW)} stopColor="#092d29"/>
+            <stop offset={1-42/(CENTER_R+(i+1)*RW)} stopColor={genColor(i+1)}/>
+            <stop offset=".99" stopColor={genColor(i+1)}/>
+            <stop offset="1" stopColor="#a69760"/>
+          </radialGradient>)}
         </defs>
 
         {/* Guide rings */}
@@ -250,7 +268,7 @@ export default function LineageWheel({
             stroke="hsl(230, 28%, 26%)"
             strokeWidth={i === MAX_GEN ? 0.9 : 0.6}
             strokeDasharray={i === 0 ? undefined : "2 6"}
-            opacity={i === MAX_GEN ? 0.45 : 0.28}
+            opacity={i > maxGen ? 0 : 0.25}
           />
         ))}
 
@@ -262,6 +280,15 @@ export default function LineageWheel({
             transform: `rotate(${wheelRotDeg}deg)`,
           }}
         >
+          <g className="dial-rim" aria-hidden="true" pointerEvents="none" fill="none" stroke="#f8d68e">
+            <path d={arcPath(CX,CY,radius+12,Math.PI,2*Math.PI)} strokeWidth=".9"/>
+            <path d={arcPath(CX,CY,radius+4,Math.PI,2*Math.PI)} strokeWidth=".5"/>
+            {Array.from({length:91},(_,i)=><g key={i} transform={`translate(500 500) rotate(${i*2-90}) translate(0 ${-radius-12})`}>
+              <path d={i%5?'M0 1v3':'M0 -3v10'} strokeWidth={i % 5 ? 0.5 : 1}/>
+              {i%15===0&&<path d="M0 -8L3 -3L0 2L-3 -3Z" fill="#efca85"/>}
+            </g>)}
+            <path transform={`translate(500 ${500-radius-17})`} d="M0 -15Q1 -1 10 0Q1 1 0 12Q-1 1 -10 0Q-1 -1 0 -15Z" fill="#ffe7a8"/>
+          </g>
           {renderedWedges.map((w) => {
             const isHover = hoverKey === w.key;
             const isSelected = Boolean(w.person && selectedPid === w.person.id);
@@ -313,14 +340,14 @@ export default function LineageWheel({
                   ? inTrail
                     ? 0.9
                     : w.isSibling
-                      ? 0.38
-                      : 0.54
+                      ? 0.73
+                      : 0.81
                   : w.isSibling
                     ? 0.68
-                    : 0.84
+                    : 0.97
               : canAddHere && isHover
                 ? 0.42
-                : 0.16;
+                : 0.64;
 
             const arcPad = Math.min(0.03, angleSpan * 0.22);
             const showSlotLabel = Boolean(
@@ -385,25 +412,25 @@ export default function LineageWheel({
                   data-start-angle={w.startAngle}
                   data-end-angle={w.endAngle}
                   d={w.path}
-                  fill={hasPerson ? color : "hsl(230, 22%, 18%)"}
+                  fill={hasPerson ? `url(#ring${w.generation})` : "#103a33"}
                   fillOpacity={fillOpacity}
                   stroke={
                     isSelected
-                      ? "hsl(280, 92%, 76%)"
+                      ? "#ffe084"
                       : isHover && hasPerson
                         ? "hsl(40, 30%, 96%)"
                         : canAddHere && isHover
-                          ? "hsl(280, 85%, 68%)"
+                          ? "#f5c577"
                           : inTrail && activeTrail.size > 1
-                            ? "hsl(200, 90%, 72%)"
-                            : "hsl(230, 30%, 7%)"
+                            ? "#ffdd83"
+                            : "#c6ae77"
                   }
-                  strokeWidth={isSelected ? 3 : isHover ? 2.2 : w.isSibling ? 1.5 : 1.75}
+                  strokeWidth={isSelected ? 3 : isHover ? 2.2 : w.isSibling ? 1.5 : 1}
                   strokeDasharray={w.isSibling ? "6 3" : canAddHere ? "4 4" : undefined}
                   style={{
                     filter:
                       isHover || isSelected
-                        ? `drop-shadow(0 0 12px ${hasPerson ? color : "hsl(280, 85%, 65%)"})`
+                        ? `drop-shadow(0 0 12px ${isSelected ? "#ffcb61" : color})`
                         : "none",
                     transition: "fill-opacity 0.2s ease, stroke 0.2s ease, filter 0.2s ease",
                   }}
@@ -455,7 +482,7 @@ export default function LineageWheel({
                     dominantBaseline="middle"
                     fontSize={isHover ? 14 : showSlotLabel ? 12.5 : 13}
                     fontWeight={600}
-                    fill={isHover ? "hsl(280, 90%, 82%)" : "hsl(230, 18%, 55%)"}
+                    fill={isHover ? "#ffe19f" : "#e6eacb"}
                     transform={`rotate(${-wheelRotDeg} ${w.labelPos.x} ${w.labelPos.y})`}
                     style={{ pointerEvents: "none" }}
                   >
@@ -474,8 +501,8 @@ export default function LineageWheel({
                 className="wheel-side-tag"
                 aria-hidden="true"
               >
-                <circle cx={-38} cy={0} r={3.5} fill="var(--maternal)" />
-                <text x={-30} y={0} dominantBaseline="middle" fontSize={11} fontWeight={500} fill="var(--muted-fg)">
+                <circle cx={-53} cy={0} r={3.5} fill="var(--maternal)" />
+                <text x={-45} y={0} dominantBaseline="middle" fontSize={11} fontWeight={500} fill="var(--muted-fg)">
                   Maternal
                 </text>
               </g>
@@ -484,10 +511,10 @@ export default function LineageWheel({
                 className="wheel-side-tag"
                 aria-hidden="true"
               >
-                <text x={28} y={0} textAnchor="end" dominantBaseline="middle" fontSize={11} fontWeight={500} fill="var(--muted-fg)">
+                <text x={45} y={0} textAnchor="end" dominantBaseline="middle" fontSize={11} fontWeight={500} fill="var(--muted-fg)">
                   Paternal
                 </text>
-                <circle cx={36} cy={0} r={3.5} fill="var(--paternal)" />
+                <circle cx={53} cy={0} r={3.5} fill="var(--paternal)" />
               </g>
             </>
           )}
@@ -512,7 +539,7 @@ export default function LineageWheel({
           const spouseRotDeg = ((visualMid - baseMid) * 180) / Math.PI;
           const a0 = baseMid - 0.12;
           const a1 = baseMid + 0.12;
-          const label = polar(CX, CY, CENTER_R + 68, baseMid);
+          const label = polar(CX, CY, CENTER_R + 61, baseMid);
           const spouseInitials = getInitials(spouse.name);
           const spouseLifespan = formatLifespan(spouse.birth, spouse.death);
           const isSelected = selectedPid === spouse.id;
@@ -557,20 +584,20 @@ export default function LineageWheel({
               </title>
               <path
                 d={wedgePath(CX, CY, CENTER_R + 4, CENTER_R + 84, a0, a1)}
-                fill="hsl(316, 62%, 44%)"
+                fill="#904b5e"
                 fillOpacity={isSelected || isHover ? 0.96 : 0.78}
                 stroke={
                   isSelected
-                    ? "hsl(280, 92%, 76%)"
+                    ? "#ffe084"
                     : isHover
                       ? "hsl(40, 30%, 96%)"
-                      : "hsl(230, 30%, 7%)"
+                      : "#c6ae77"
                 }
                 strokeWidth={isSelected ? 3 : 2}
                 style={{
                   filter:
                     isSelected || isHover
-                      ? "drop-shadow(0 0 12px hsl(316, 70%, 56%))"
+                      ? "drop-shadow(0 0 12px #f5b099)"
                       : "none",
                   transition: "fill-opacity 0.2s ease, stroke 0.2s ease, filter 0.2s ease",
                 }}
@@ -636,7 +663,11 @@ export default function LineageWheel({
             {centerLifespan ? ` (${centerLifespan})` : ""}
           </title>
           <circle cx={CX} cy={CY} r={CENTER_R} fill="url(#cg)" className="pulse hub-outer" />
-          <circle cx={CX} cy={CY} r={CENTER_R} fill="url(#hub-sheen)" />
+          <circle cx={CX} cy={CY} r={CENTER_R} fill="url(#hub-sheen)" stroke="#ffe7aa" strokeWidth="2" />
+          <circle cx={CX} cy={CY} r={CENTER_R-4} fill="none" stroke="#815e28" strokeWidth="1" />
+          <circle cx={CX} cy={CY} r={CENTER_R-8} fill="none" stroke="#704817" strokeDasharray="1 4" />
+          {!showPortrait && <LifeTree size={31} x={CX-15.5} y={CY-57} color="#6c5026" />}
+          {showPortrait && <image href={portrait} x={CX-37} y={CY-56} width="74" height="74" preserveAspectRatio="xMidYMid slice" clipPath="url(#atlas-portrait)" onError={()=>setBroken(portrait)}/>}
           <circle
             cx={CX}
             cy={CY}
@@ -648,23 +679,23 @@ export default function LineageWheel({
           />
           <text
             x={CX}
-            y={CY - (centerLifespan ? 14 : 9)}
+            y={CY - 5}
             textAnchor="middle"
             dominantBaseline="middle"
             fontSize={28}
             fontWeight={700}
-            fill="hsl(230, 36%, 7%)"
+            fill="#322814"
             className="fd"
           >
-            {initials}
+            {!showPortrait && initials}
           </text>
           <text
             x={CX}
-            y={CY + (centerLifespan ? 14 : 18)}
+            y={CY + (showPortrait ? 34 : 20)}
             textAnchor="middle"
             fontSize={11.5}
             fontWeight={600}
-            fill="hsl(230, 36%, 7%)"
+            fill="#322814"
             opacity={1}
           >
             {truncateLabel(center?.name ?? "", 16)}
@@ -672,11 +703,11 @@ export default function LineageWheel({
           {centerLifespan && (
             <text
               x={CX}
-              y={CY + 32}
+              y={CY + (showPortrait ? 48 : 36)}
               textAnchor="middle"
               fontSize={9.5}
               fontWeight={500}
-              fill="hsl(230, 36%, 7%)"
+              fill="#322814"
               opacity={0.95}
             >
               {truncateLabel(centerLifespan, 16)}

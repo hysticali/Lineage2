@@ -45,6 +45,7 @@ export function Row({ label, value }) {
 
 export function PersonCard({
   person,
+  portrait,
   isCenter,
   family,
   onRecenter,
@@ -92,7 +93,7 @@ export function PersonCard({
     <div className="glass scaleIn person-card">
       <div className="person-card-header">
         <div className="person-card-identity">
-          <div className={`person-avatar person-avatar-${avatarTone} fd`}>{initials}</div>
+          <div className={`person-avatar person-avatar-${avatarTone} fd`}>{initials}{portrait && <img key={portrait} src={portrait} alt="" onError={e=>e.currentTarget.hidden=true}/>}</div>
           <div className="person-card-titles">
             <h3 className="fd person-card-name">{person.name}</h3>
             <div className="person-card-tags">

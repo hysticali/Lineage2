@@ -1,7 +1,19 @@
 # Garden of Generations
 
+## Exploring Atlas
+
+[Desktop Atlas](atlas-desktop.jpg) · [Phone Atlas](atlas-mobile.jpg)
+
+Choose a name on the wheel, then select **Enter the Garden** to start at that relative. The **Atlas** button in the Garden returns to the wheel with the current flower at its center. **Flower chart** changes the chart within Atlas. You can still use the same search, editing and GEDCOM tools.
+
+Use **Pause motion** in the Atlas header to turn off animated effects in both views. The browser remembers your choice and also respects your device’s reduced motion setting.
+
+In a database workspace, Atlas can show approved Garden portraits in the wheel and person details for people whose memories you have permission to see. Initials appear when a portrait is unavailable.
+
+## Inside the Garden
 
 [Desktop preview](garden-desktop.jpg) · [Phone preview](garden-mobile.jpg)
+
 Enter from Atlas or the flower chart. Drag and pinch to move, or use the zoom and center controls. Each flower is a button. The central flower opens a journal. The outer flowers lead to immediate relatives. Use **More** to cycle large families. **Discover** includes name search and a daily selection. The field journal lists visits and the recent path. Three visits add pollen and six add petals. Reduced motion turns off decorative animation.
 
 The year view uses unqualified Gregorian years. A recorded birth and death bound an interval. An explicit living status can provide the current endpoint. Isolated milestones are shown in their recorded year. Seasonal color is decorative. The butterfly prefers unvisited paths and looks for memories from the same place, stories, shared birthplaces and overlapping years. A shared year does not establish that two people met.

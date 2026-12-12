@@ -53,7 +53,7 @@ export default function Legend({ viewDirection, chartView = "atlas" }) {
                     ? "legend-swatch legend-swatch-petal"
                     : "legend-swatch"
               }
-              style={{ background: isGarden ? gardenSwatches[g.i] : genColor(g.i) }}
+              style={{ background: isGarden ? gardenSwatches[g.i] : g.i === 0 ? "var(--grad-center)" : genColor(g.i) }}
             />
             <span>{g.l}</span>
           </div>

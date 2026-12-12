@@ -1,78 +1,55 @@
-import React from "react";
-import { IcInfo } from "./icons";
-import { Btn } from "./PersonCard";
+import React from 'react';
+import { Ic } from './icons';
+import { Btn } from './PersonCard';
+import { Sprig } from './Woodland';
 
 export default function InfoPanel({
-  canEdit = true,
-  showOnboarding = false,
-  isEmptyTree = false,
-  chartView = "atlas",
+  canEdit,
+  showOnboarding,
+  isEmptyTree,
+  chartView,
   onStartNewTree,
   onImportGedcom,
 }) {
-  const isGarden = chartView === "garden";
-  const tips = isGarden
-    ? [
-        ...(isEmptyTree && canEdit
-          ? ["Click a + Mother or + Father bud to grow your garden"]
-          : []),
-        "Click any petal to inspect details, trace their stem, and sprout family blooms",
-        "Double-click (or press R) to center the garden on that person",
-        "Dashed petals are siblings; click their anchor petal again to hide them",
-        canEdit
-          ? "Click an unopened green bud or open Add relative in a person’s details"
-          : "Select a person to inspect their approved details",
-        "Zoom with +, −, Ctrl/Cmd + scroll, or the toolbar; drag to pan",
-      ]
-    : [
-        ...(isEmptyTree && canEdit
-          ? ["Click + Mother or + Father on the wheel to grow your tree"]
-          : []),
-        "Click any wedge to inspect details, trace their line, and reveal siblings",
-        "Double-click (or press R) to center the wheel on that person",
-        "Dashed-border wedges are siblings; click the anchor again to hide them",
-        canEdit
-          ? "Click an empty parent slot or open Add relative in a person’s details"
-          : "Select a person to inspect their approved details",
-        "Zoom with +, −, Ctrl/Cmd + scroll, or the toolbar; drag to pan",
-      ];
-
+  const garden = chartView === 'garden';
   return (
     <div className="glass info-panel">
-      {showOnboarding && canEdit && (onStartNewTree || onImportGedcom) && (
+      <Sprig />
+      {showOnboarding && canEdit && (
         <div className="info-panel-onboarding">
           <h3 className="fd">Build your own tree</h3>
-          <p>Create a fresh family tree or import a GEDCOM 7.0 file privately in this browser.</p>
+          <p>
+            Begin with one person or bring your family history from a GEDCOM
+            file.
+          </p>
           <div className="info-panel-cta">
-            {onStartNewTree && (
-              <Btn full gradient onClick={onStartNewTree}>
-                Start your own tree
-              </Btn>
-            )}
-            {onImportGedcom && (
-              <Btn full variant="outline" onClick={onImportGedcom}>
-                Import GEDCOM
-              </Btn>
-            )}
+            <Btn full gradient onClick={onStartNewTree}>
+              <Ic d="M12 5v14M5 12h14" />
+              Start your own tree
+            </Btn>
+            <Btn full variant="outline" onClick={onImportGedcom}>
+              <Ic d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6" />
+              Import GEDCOM
+            </Btn>
           </div>
         </div>
       )}
-      <div className="info-panel-head">
-        <div className="info-panel-icon" aria-hidden="true">
-          <IcInfo />
-        </div>
-        <div>
-          <h3 className="fd">{isGarden ? "Explore the garden" : "Explore the wheel"}</h3>
-          <p>{isGarden ? "A few ways to grow & navigate" : "A few ways to navigate"}</p>
-        </div>
-      </div>
+      <h3 className="guide-title">{garden ? 'Flower chart' : 'Atlas'} guide</h3>
       <ul className="info-panel-list">
-        {tips.map((tip, i) => (
-          <li key={i}>
-            <span className="info-panel-arrow" aria-hidden="true">→</span>
-            <span>{tip}</span>
-          </li>
-        ))}
+        <li>
+          <Ic d="M5 3l15 9-7 1 4 7-3 1-4-7-4 4Z" />
+          {isEmptyTree && canEdit
+            ? 'Choose an empty parent slot to grow your tree.'
+            : 'Select a name to open their journal.'}
+        </li>
+        <li>
+          <Ic d="M12 3a9 9 0 1 0 .01 0M12 8a4 4 0 1 0 .01 0M12 1v4m0 14v4M1 12h4m14 0h4" />
+          Double-click a person or press R to center them.
+        </li>
+        <li>
+          <Ic d="M3 18Q7 6 21 4Q20 19 8 18M3 21l12-11" />
+          Follow a branch to reveal more generations.
+        </li>
       </ul>
     </div>
   );

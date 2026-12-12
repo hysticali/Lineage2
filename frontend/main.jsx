@@ -29,7 +29,9 @@ import ArchiveControls, { StartNewTreeModal } from './ArchiveControls';
 import wheel from "../src/domain/wheel";
 const { getSiblings, getChildren } = wheel;
 
-import { IcTree } from "./icons";
+import { Ic } from "./icons";
+import { LifeTree, Woodland, MotionButton, usePortraits } from "./Woodland";
+import "./atlas.css";
 import LineageWheel from "./LineageWheel";
 import BotanicalGarden from "./BotanicalGarden";
 import { PersonCard, Btn } from "./PersonCard";
@@ -544,9 +546,10 @@ function App({ source, trees, onSelectTree, accountControl }) {
         onApplied={acceptToolServer} />}
     </> }] : []),
   ];
+  const portraits = usePortraits(source, draft, inGarden);
   const details = <>
     {selectedPerson ? <>
-      <PersonCard person={selectedPerson} isCenter={selectedPid === centerId} family={family} canEdit={canEdit} database={source.mode === 'database'}
+      <PersonCard portrait={portraits.get(selectedPerson.uuid)} person={selectedPerson} isCenter={selectedPid === centerId} family={family} canEdit={canEdit} database={source.mode === 'database'}
         inModal={mobile && panel === 'details'}
         onRecenter={id => { handleRecenter(id); if (mobile) setPanel(null); }}
         onSelectPerson={handleSelectRelative}
@@ -570,19 +573,21 @@ function App({ source, trees, onSelectTree, accountControl }) {
   const ChartComponent = chartView === 'garden' ? BotanicalGarden : LineageWheel;
 
   return <div className="workspace">
+    <Woodland/>
     <a href="#main-content" className="skip-link">Skip to main content</a>
     <header className="workspace-header glass">
       <div className="header-inner">
-        <div className="workspace-brand"><IcTree /><h1 className="fd">Rootline</h1></div>
+        <div className="workspace-brand"><LifeTree /><h1 className="fd">Rootline</h1></div>
         {source.mode === 'database' && !source.shared ? <label className="workspace-tree"><span className="sr-only">Tree</span>
           <select aria-label="Tree" value={source.treeId} onChange={event => onSelectTree(event.target.value)}>
             {(trees.length ? trees : [{ id: source.treeId, name: source.treeName }]).map(tree => <option key={tree.id} value={tree.id}>{tree.name}</option>)}
           </select></label> : <span className="workspace-tree-name">{activeTreeName}</span>}
         <span className="workspace-count">{stats.total} {stats.total === 1 ? 'person' : 'people'}</span>
         <nav className="workspace-actions" aria-label="Workspace">
-          <button className="enter-garden" onClick={()=>enterGarden(true)}>✧ Enter the Garden</button>
-          <button onClick={() => setPanel('people')} title="Find a person (/ or Ctrl+K)" aria-keyshortcuts="/ Control+k Meta+k">Find person <kbd aria-hidden="true">/</kbd></button>
-          <button onClick={() => openTools()}>Tree tools</button>
+          <button className="enter-garden" onClick={()=>enterGarden(true)}><Ic size={19} d="M12 21v-9M12 17Q2 18 3 10Q11 9 12 17M12 20Q12 12 21 13Q22 20 12 20M12 12Q5 7 12 2Q19 7 12 12"/>Enter the Garden</button>
+          <button onClick={() => setPanel('people')} title="Find a person (/ or Ctrl+K)" aria-keyshortcuts="/ Control+k Meta+k"><Ic d="M10 3a7 7 0 1 0 .01 0M15 15l6 6"/>Find person <kbd aria-hidden="true">/</kbd></button>
+          <button onClick={() => openTools()}><Ic d="M12 3v9M5 16v-4h14v4M3 16h5v5H3zM16 16h5v5h-5zM9 3h6v5H9z"/>Tree tools</button>
+          <MotionButton/>
           {accountControl}
         </nav>
       </div>
@@ -605,7 +610,7 @@ function App({ source, trees, onSelectTree, accountControl }) {
     <main id="main-content" className="app-layout">
       <section className="chart-section">
         <div className="chart-heading">
-          <div><h2 className="fd">{viewDirection === 'ancestors' ? 'The Lineage of ' : 'Descendants of '}<span>{center?.name}</span></h2>
+          <div className="lineage-title"><h2 className="fd" aria-label={(viewDirection === 'ancestors' ? 'The Lineage of ' : 'Descendants of ') + center?.name}><small>{viewDirection === 'ancestors' ? 'The Lineage of ' : 'Descendants of '}</small><span>{center?.name}</span></h2>
             <p>{mobile ? 'Tap a person for details' : 'Click a person for details · Double-click to center'}</p></div>
           <div className="chart-controls">
             <div className="view-switch" role="group" aria-label="View direction">
@@ -620,7 +625,7 @@ function App({ source, trees, onSelectTree, accountControl }) {
         </div>
         <div className="chart-card glass">
           <ChartViewport zoom={zoom} onZoom={setZoom} centerKey={`${centerId}:${viewDirection}:${chartView}:${viewReset}`} canGoBack={centerHistory.length > 0} onBack={handleHistoryBack} onReset={handleReset}>
-            <ChartComponent centerId={centerId} family={family} expanded={expanded} selectedPid={selectedPid} sibAnchorPid={sibAnchorPid}
+            <ChartComponent portrait={portraits.get(center?.uuid)} centerId={centerId} family={family} expanded={expanded} selectedPid={selectedPid} sibAnchorPid={sibAnchorPid}
               viewDirection={viewDirection} canEdit={canEdit} onWedgeClick={handleWedgeClick} onWedgeDoubleClick={handleRecenter}
               onEmptySlotClick={(childId, slot) => setAddCtx({ personId: childId, type: slot })}
               onCenterClick={() => { setSelectedPid(centerId); setSibAnchorPid(null); }} onSpouseClick={handleSpouseClick} />
@@ -659,7 +664,7 @@ function App({ source, trees, onSelectTree, accountControl }) {
       </section>
       {!mobile && <aside className="app-sidebar" aria-label="Person details">{details}</aside>}
     </main>
-    <footer className="workspace-footer">Rootline · {activeTreeName}</footer>
+    <footer className="workspace-footer"><span aria-hidden="true">✧</span> Rootline · {activeTreeName} <span aria-hidden="true">✧</span></footer>
     {inGarden && <Garden source={source} family={family} draft={draft} start={selectedPid||centerId} revision={revision} onSaved={acceptServer} onClose={id=>{enterGarden(false);handleSelectChartView("atlas");handleRecenter(id,true)}} onRecords={id=>{enterGarden(false);handleRecenter(id,true);if(mobile)setPanel("details")}}/>}
     {panel === 'people' && <PeopleDrawer family={family} onSelect={id => handleRecenter(id, true)} onClose={() => setPanel(null)} />}
     {panel === 'tools' && <ToolsDrawer groups={groups} initialGroup={toolGroup} onClose={() => setPanel(null)} />}
@@ -766,7 +771,7 @@ function Bootstrap({ session, shareToken, onSessionChange, accountControl }) {
   return <div className="workspace workspace-skeleton" aria-busy="true">
     <header className="workspace-header glass">
       <div className="header-inner">
-        <div className="workspace-brand"><IcTree /><h1 className="fd">Rootline</h1></div>
+        <div className="workspace-brand"><LifeTree /><h1 className="fd">Rootline</h1></div>
         <div className="skeleton-pill" aria-hidden="true" />
       </div>
       <div className="workspace-status" role="region" aria-label="Archive status">
