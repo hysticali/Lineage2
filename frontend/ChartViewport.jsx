@@ -3,6 +3,21 @@ import React from 'react';
 export const DialContext = React.createContext(null);
 export const ChartHudContext = React.createContext(null);
 
+// Keep keyboard previews while tabbing, without pinning a preview after a
+// mouse click or synthesizing hover on touchscreens.
+export function previewEvents(key, setHover, setFocus) {
+  const clearHover = () => setHover(current => current === key ? null : current);
+  const clearFocus = () => setFocus(current => current === key ? null : current);
+  return {
+    onPointerEnter: event => { if (event.pointerType !== 'touch') setHover(key); },
+    onPointerLeave: clearHover,
+    onPointerCancel: clearHover,
+    onPointerDown: clearFocus,
+    onFocus: event => { if (event.currentTarget.matches(':focus-visible')) setFocus(key); },
+    onBlur: clearFocus,
+  };
+}
+
 function clampPan(next, zoom) {
   if (zoom <= 1) return { x: 0, y: 0 };
   const limit = Math.max(0, 500 * (1 - 1 / zoom) + 180);
@@ -147,6 +162,7 @@ export default function ChartViewport({ zoom, onZoom, centerKey, children, onBac
     }
   }
   return <div className="chart-shell">
+    <div className="chart-hud" ref={setHudHost} aria-hidden="true" />
     <div className={`chart-viewport${zoom > 1 ? ' is-zoomed' : ''}${dragging ? ' is-dragging' : ''}`} ref={viewport}
       role="region" aria-label="Family wheel" tabIndex={0} onKeyDown={keyboard}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
@@ -156,7 +172,6 @@ export default function ChartViewport({ zoom, onZoom, centerKey, children, onBac
           <DialContext.Provider value={setDial}>{children}</DialContext.Provider>
         </div>
       </ChartHudContext.Provider>
-      <div className="chart-hud" ref={setHudHost} aria-hidden="true" />
     </div>
     <div className="chart-toolbar" role="toolbar" aria-label="Chart navigation and zoom">
       <button onClick={onBack} disabled={!canGoBack} aria-label="Return to previous center person" title="Return to previous center person"><span aria-hidden="true">←</span><span className="control-label"> Back</span></button>

@@ -188,8 +188,12 @@ body:before {
   box-shadow: none;
   padding: 0;
 }
+/* Reserve the same space before and during hover, outside the zoomable chart. */
+.chart-card {
+  --preview-height: 32px;
+}
 .chart-viewport {
-  height: calc(100dvh - 368px);
+  height: calc(100dvh - 368px - var(--preview-height));
   min-height: 310px;
 }
 .wheel-svg {
@@ -238,9 +242,6 @@ body:before {
   border-radius: 20px;
   padding: 6px 14px;
   font-size: 12px;
-}
-.wheel-tooltip {
-  top: 2px;
 }
 .chart-toolbar {
   width: max-content;
@@ -764,7 +765,7 @@ body:has(.grove) .workspace .chart-shell {
     font-size: 32px;
   }
   .chart-viewport {
-    height: calc(100dvh - 334px);
+    height: calc(100dvh - 334px - var(--preview-height));
   }
 }
 

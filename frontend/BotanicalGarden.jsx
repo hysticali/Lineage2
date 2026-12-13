@@ -2,7 +2,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import gardenModel from "../src/domain/garden";
 import format from "./format";
-import { ChartHudContext } from "./ChartViewport";
+import { previewEvents, ChartHudContext } from "./ChartViewport";
 
 const { GARDEN_WORLD = 1000, buildGarden } = gardenModel;
 const { getInitials, splitDisplayName, truncateLabel, formatLifespan, generationLabel } = format;
@@ -133,8 +133,6 @@ function computePetalLabelLayout(petal, opts = {}) {
       primarySize: halfW < 12 ? 9 : 10,
       secondarySize: 0,
       lifespanSize: 0,
-      isTruncated: true,
-      showsFullWithLife: false,
     };
   }
 
@@ -205,8 +203,6 @@ function computePetalLabelLayout(petal, opts = {}) {
           primarySize: f1.fontSize,
           secondarySize: f2.fontSize,
           lifespanSize: lifeSize,
-          isTruncated: false,
-          showsFullWithLife: true,
         };
       }
     }
@@ -219,8 +215,6 @@ function computePetalLabelLayout(petal, opts = {}) {
       primarySize: f1.fontSize,
       secondarySize: f2.fontSize,
       lifespanSize: 0,
-      isTruncated,
-      showsFullWithLife: !isTruncated && !lifespan,
     };
   }
 
@@ -235,8 +229,6 @@ function computePetalLabelLayout(petal, opts = {}) {
       primarySize: 9.5,
       secondarySize: 0,
       lifespanSize: 0,
-      isTruncated: true,
-      showsFullWithLife: false,
     };
   }
 
@@ -248,8 +240,6 @@ function computePetalLabelLayout(petal, opts = {}) {
     primarySize: f1.fontSize,
     secondarySize: 0,
     lifespanSize: 0,
-    isTruncated: Boolean(rest) || f1.truncated,
-    showsFullWithLife: !rest && !f1.truncated && !lifespan,
   };
 }
 
@@ -275,8 +265,6 @@ function computeSpouseLabelLayout(spouse, opts = {}) {
     primarySize: f1.fontSize,
     secondarySize: f2.fontSize,
     lifespanSize: 0,
-    isTruncated: f1.truncated || (Boolean(rest) && f2.truncated),
-    showsFullWithLife: false,
   };
 }
 
@@ -351,179 +339,6 @@ function renderPetalLabelContent(x, y, label, isSibling = false) {
   );
 }
 
-function rectCircleOverlapDepth(rx0, ry0, rx1, ry1, cx, cy, r) {
-  const closestX = Math.max(rx0, Math.min(cx, rx1));
-  const closestY = Math.max(ry0, Math.min(cy, ry1));
-  const dist = Math.hypot(cx - closestX, cy - closestY);
-  return dist < r ? r - dist : 0;
-}
-
-function computeSpecimenTagLayout(target, kind, obstacles = {}) {
-  const person = target?.person;
-  if (!person) return null;
-  const fullName = person.name || "Unknown";
-  const life = formatLifespan(person.birth, person.death);
-  const metaText =
-    kind === "spouse"
-      ? life
-        ? `${life} · Spouse`
-        : "Spouse"
-      : life || target.relLabel || "";
-
-  const nameSize = 12.5;
-  const metaSize = 10.5;
-  const nameW = estimateTextWidthPx(fullName, nameSize, 700);
-  const metaW = metaText ? estimateTextWidthPx(metaText, metaSize, 600) : 0;
-
-  const singleRowW = 24 + nameW + (metaText ? 14 + metaW : 0) + 18;
-  const twoLine = Boolean(metaText && singleRowW > 300);
-  const pillW = Math.min(
-    370,
-    Math.max(88, twoLine ? 26 + Math.max(nameW, metaW) + 18 : singleRowW),
-  );
-  const pillH = twoLine ? 40 : 28;
-
-  const rad = ((target.angleDeg || 0) * Math.PI) / 180;
-  const ux = Math.sin(rad);
-  const uy = -Math.cos(rad);
-  const expandScale = kind === "spouse" ? 1.1 : 1.12;
-  const expLabelX = target.cx + (target.labelX - target.cx) * expandScale;
-  const expLabelY = target.cy + (target.labelY - target.cy) * expandScale;
-  const tipX =
-    typeof target.tipX === "number"
-      ? target.cx + (target.tipX - target.cx) * expandScale
-      : target.cx + ux * (target.len || 80) * expandScale;
-  const tipY =
-    typeof target.tipY === "number"
-      ? target.cy + (target.tipY - target.cy) * expandScale
-      : target.cy + uy * (target.len || 80) * expandScale;
-
-  const minX = 14 + pillW / 2;
-  const maxX = GARDEN_WORLD - 14 - pillW / 2;
-  const minY = 48 + pillH / 2;
-  const maxY = GARDEN_WORLD - 16 - pillH / 2;
-  const clampPt = (px, py) => ({
-    x: Math.max(minX, Math.min(maxX, px)),
-    y: Math.max(minY, Math.min(maxY, py)),
-  });
-
-  const hasSprout = Boolean(target.hasMore && !target.isSprouted);
-  const halfWExp = (target.halfW || 30) * expandScale;
-  const vertClear = halfWExp * 0.96 + pillH / 2 + 10;
-  const tipClear = (hasSprout ? 30 : 14) + pillH / 2;
-
-  const candidates = [];
-  if (kind === "spouse") {
-    candidates.push(
-      { ...clampPt(expLabelX + ux * 8, Math.max(tipY, expLabelY) + halfWExp * 0.8 + pillH / 2 + 10), bias: 0 },
-      { ...clampPt(tipX + ux * (pillW * 0.5 + 12), expLabelY + 4), bias: 6 },
-      { ...clampPt(expLabelX, Math.min(tipY, expLabelY) - vertClear), bias: 14 },
-    );
-  } else {
-    const preferAbove = uy <= -0.45;
-    candidates.push(
-      // Outward past expanded tip
-      {
-        ...clampPt(
-          tipX + ux * (Math.abs(ux) > 0.6 ? pillW * 0.48 + 14 : 12),
-          tipY + uy * tipClear,
-        ),
-        bias: preferAbove ? 0 : 8,
-      },
-      // Below petal belly (ideal open parchment for sideways outer petals like Carmen / Lucia / Samuel)
-      {
-        ...clampPt(expLabelX + ux * 12, Math.max(tipY, expLabelY) + vertClear),
-        bias: preferAbove ? 12 : 2,
-      },
-      // Above petal belly (ideal open parchment for upward petals)
-      {
-        ...clampPt(expLabelX + ux * 12, Math.min(tipY, expLabelY) - vertClear),
-        bias: preferAbove ? 2 : 10,
-      },
-      // Outward-below diagonal
-      {
-        ...clampPt(tipX + ux * 20, Math.max(tipY, expLabelY) + vertClear + 4),
-        bias: 14,
-      },
-      // Outward-above diagonal
-      {
-        ...clampPt(tipX + ux * 20, Math.min(tipY, expLabelY) - vertClear - 4),
-        bias: 14,
-      },
-    );
-  }
-
-  // Build circular collision proxies for petals, blooms, spouses, and hub
-  const allPetals = obstacles.petals || [];
-  const allBlooms = obstacles.blooms || [];
-  const allSpouses = obstacles.spouses || [];
-  const hubObj = obstacles.hub || null;
-
-  let best = candidates[0];
-  let bestScore = Infinity;
-
-  for (const cand of candidates) {
-    const rx0 = cand.x - pillW / 2 - 4;
-    const ry0 = cand.y - pillH / 2 - 4;
-    const rx1 = cand.x + pillW / 2 + 4;
-    const ry1 = cand.y + pillH / 2 + 4;
-
-    let penalty = cand.bias + Math.hypot(cand.x - tipX, cand.y - tipY) * 0.12;
-
-    // Strongly avoid covering the hovered/focused petal itself
-    const selfBellyHit = rectCircleOverlapDepth(rx0, ry0, rx1, ry1, expLabelX, expLabelY, halfWExp * 0.94);
-    const selfTipHit = rectCircleOverlapDepth(rx0, ry0, rx1, ry1, tipX, tipY, halfWExp * 0.52);
-    if (selfBellyHit > 0) penalty += 5000 + selfBellyHit * 90;
-    if (selfTipHit > 0) penalty += 3000 + selfTipHit * 60;
-
-    // Strongly avoid covering neighboring petals (e.g. Joaquin above Carmen)
-    for (const p of allPetals) {
-      if (p.key === target.key) continue;
-      const rBelly = (p.halfW || 24) * 0.94;
-      const h1 = rectCircleOverlapDepth(rx0, ry0, rx1, ry1, p.labelX, p.labelY, rBelly);
-      if (h1 > 0) penalty += 2200 + h1 * 70;
-      if (typeof p.tipX === "number" && typeof p.tipY === "number") {
-        const h2 = rectCircleOverlapDepth(rx0, ry0, rx1, ry1, p.tipX, p.tipY, rBelly * 0.55);
-        if (h2 > 0) penalty += 1200 + h2 * 40;
-      }
-    }
-
-    // Avoid golden seed-heads and hero hub
-    for (const b of allBlooms) {
-      const h = rectCircleOverlapDepth(rx0, ry0, rx1, ry1, b.x, b.y, (b.r || 12) + 8);
-      if (h > 0) penalty += 2400 + h * 70;
-    }
-    if (hubObj) {
-      const h = rectCircleOverlapDepth(rx0, ry0, rx1, ry1, hubObj.x, hubObj.y, (hubObj.r || 48) + 12);
-      if (h > 0) penalty += 2800 + h * 80;
-    }
-    for (const s of allSpouses) {
-      if (s.key === target.key) continue;
-      const h = rectCircleOverlapDepth(rx0, ry0, rx1, ry1, s.labelX, s.labelY, (s.halfW || 26) * 0.9);
-      if (h > 0) penalty += 1800 + h * 50;
-    }
-
-    if (penalty < bestScore) {
-      bestScore = penalty;
-      best = cand;
-    }
-  }
-
-  return {
-    x: best.x,
-    y: best.y,
-    pillW,
-    pillH,
-    twoLine,
-    fullName,
-    metaText,
-    nameW,
-    nameSize,
-    metaSize,
-    swatchFill: kind === "spouse" ? "var(--garden-spouse)" : petalColorVar(target.generation),
-  };
-}
-
 function pollenDots(cx, cy, r, count) {
   const dots = [];
   for (let i = 0; i < count; i += 1) {
@@ -557,7 +372,6 @@ export default function BotanicalGarden({
   const [hoverSpouseId, setHoverSpouseId] = React.useState(null);
   const [focusSpouseId, setFocusSpouseId] = React.useState(null);
   const [focusHub, setFocusHub] = React.useState(false);
-  const pointerFocusRef = React.useRef(false);
   const hudHost = React.useContext(ChartHudContext);
 
   const center = family[centerId];
@@ -625,7 +439,7 @@ export default function BotanicalGarden({
     () => (focusKey ? petals.find((p) => p.key === focusKey) || null : null),
     [petals, focusKey],
   );
-  const previewPetal = hoveredPetal || focusedPetal;
+  const previewPetal = hoveredPetal || (!hoverSpouseId && !hoverBudKey && focusedPetal);
 
   const selectedPetal = React.useMemo(
     () => (selectedPid ? petals.find((p) => p.personId === selectedPid) || null : null),
@@ -640,7 +454,7 @@ export default function BotanicalGarden({
     () => (focusBudKey ? buds.find((b) => b.key === focusBudKey) || null : null),
     [buds, focusBudKey],
   );
-  const previewBud = hoveredBud || focusedBud;
+  const previewBud = hoveredBud || (!hoverSpouseId && focusedBud);
 
   const hoveredSpouse = React.useMemo(
     () => (hoverSpouseId ? spouses.find((s) => s.personId === hoverSpouseId) || null : null),
@@ -730,24 +544,6 @@ export default function BotanicalGarden({
     }
     return items;
   }, [selectedSpouse, hoveredSpouse, focusedSpouse, selectedPid, hoverSpouseId, focusSpouseId]);
-
-  const specimenTag = React.useMemo(() => {
-    const obstacles = { petals, blooms, spouses, hub };
-    if (previewSpouse?.person) {
-      return computeSpecimenTagLayout(previewSpouse, "spouse", obstacles);
-    }
-    if (previewPetal?.person) {
-      const restLabel = computePetalLabelLayout(previewPetal);
-      const expandedLabel = computePetalLabelLayout(previewPetal, {
-        scale: 1,
-        showLifespan: true,
-      });
-      if (restLabel.isTruncated || !expandedLabel.showsFullWithLife) {
-        return computeSpecimenTagLayout(previewPetal, "petal", obstacles);
-      }
-    }
-    return null;
-  }, [previewPetal, previewSpouse, petals, blooms, spouses, hub]);
 
   function isStemInTrail(stem) {
     if (activeTrail.size === 0) return false;
@@ -940,19 +736,7 @@ export default function BotanicalGarden({
                   data-slot={bud.slot}
                   data-generation={bud.generation}
                   aria-label={ariaText}
-                  onMouseDown={() => {
-                    pointerFocusRef.current = true;
-                  }}
-                  onMouseEnter={() => setHoverBudKey(bud.key)}
-                  onMouseLeave={() => setHoverBudKey((cur) => (cur === bud.key ? null : cur))}
-                  onFocus={() => {
-                    if (pointerFocusRef.current) {
-                      pointerFocusRef.current = false;
-                      return;
-                    }
-                    setFocusBudKey(bud.key);
-                  }}
-                  onBlur={() => setFocusBudKey((cur) => (cur === bud.key ? null : cur))}
+                  {...previewEvents(bud.key, setHoverBudKey, setFocusBudKey)}
                   onClick={(e) => {
                     e.stopPropagation();
                     if (onEmptySlotClick) onEmptySlotClick(bud.childId, bud.slot);
@@ -964,7 +748,6 @@ export default function BotanicalGarden({
                     }
                   }}
                 >
-                  <title>{ariaText}</title>
                   {bud.stemD && (
                     <path
                       d={bud.stemD}
@@ -1062,19 +845,8 @@ export default function BotanicalGarden({
                   data-slot="spouse"
                   aria-pressed={isSelected}
                   aria-label={`${spouseName}, spouse. Enter to select; R to center.`}
-                  onMouseDown={() => {
-                    pointerFocusRef.current = true;
-                  }}
-                  onMouseEnter={() => setHoverSpouseId(s.personId)}
-                  onMouseLeave={() => setHoverSpouseId((cur) => (cur === s.personId ? null : cur))}
-                  onFocus={() => {
-                    if (pointerFocusRef.current) {
-                      pointerFocusRef.current = false;
-                      return;
-                    }
-                    setFocusSpouseId(s.personId);
-                  }}
-                  onBlur={() => setFocusSpouseId((cur) => (cur === s.personId ? null : cur))}
+                  aria-description={spouseLife || undefined}
+                  {...previewEvents(s.personId, setHoverSpouseId, setFocusSpouseId)}
                   onClick={(e) => {
                     e.stopPropagation();
                     if (onSpouseClick) onSpouseClick(s.personId);
@@ -1093,9 +865,6 @@ export default function BotanicalGarden({
                     }
                   }}
                 >
-                  <title>
-                    {spouseName} (Spouse{spouseLife ? ` · ${spouseLife}` : ""})
-                  </title>
                   <circle className="garden-hit-target" cx={s.labelX} cy={s.labelY} r={hitR} fill="transparent" />
                   <g transform={`translate(${s.cx}, ${s.cy}) rotate(${s.angleDeg})`}>
                     <path
@@ -1182,19 +951,8 @@ export default function BotanicalGarden({
                 aria-expanded={ariaExpanded}
                 aria-label={`${personName}${p.isSibling ? ", sibling" : ""}. Enter to select; R to center.`}
                 style={{ "--bloom-delay": `${bloomDelayMs}ms` }}
-                onMouseDown={() => {
-                  pointerFocusRef.current = true;
-                }}
-                onMouseEnter={() => setHoverKey(p.key)}
-                onMouseLeave={() => setHoverKey((cur) => (cur === p.key ? null : cur))}
-                onFocus={() => {
-                  if (pointerFocusRef.current) {
-                    pointerFocusRef.current = false;
-                    return;
-                  }
-                  setFocusKey(p.key);
-                }}
-                onBlur={() => setFocusKey((cur) => (cur === p.key ? null : cur))}
+                aria-description={[lifespan, relText].filter(Boolean).join(" · ")}
+                {...previewEvents(p.key, setHoverKey, setFocusKey)}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (onWedgeClick) onWedgeClick(p.personId, p.isSibling);
@@ -1213,11 +971,6 @@ export default function BotanicalGarden({
                   }
                 }}
               >
-                <title>
-                  {personName}
-                  {lifespan ? ` (${lifespan})` : ""}
-                  {relText ? ` · ${relText}` : ""}
-                </title>
 
                 {/* Generous transparent hit area for smaller outer petals */}
                 {needsHitCircle && (
@@ -1578,17 +1331,9 @@ export default function BotanicalGarden({
           data-center-person-id={centerId}
           aria-pressed={selectedPid === centerId}
           aria-label={`Select ${center?.name ?? "center person"}`}
+          aria-description={centerLifespan || undefined}
           className={`garden-hub${selectedPid === centerId ? " is-selected" : ""}${focusHub ? " is-focused" : ""}`}
-          onMouseDown={() => {
-            pointerFocusRef.current = true;
-          }}
-          onFocus={() => {
-            if (pointerFocusRef.current) {
-              pointerFocusRef.current = false;
-              return;
-            }
-            setFocusHub(true);
-          }}
+          onFocus={(event) => setFocusHub(event.currentTarget.matches(":focus-visible"))}
           onBlur={() => setFocusHub(false)}
           onClick={(e) => {
             e.stopPropagation();
@@ -1601,10 +1346,6 @@ export default function BotanicalGarden({
             }
           }}
         >
-          <title>
-            {center?.name ?? ""}
-            {centerLifespan ? ` (${centerLifespan})` : ""}
-          </title>
 
           {/* Outer pollen dot wreath */}
           <g className="garden-hub-pollen" aria-hidden="true">
@@ -1680,7 +1421,7 @@ export default function BotanicalGarden({
           )}
         </g>
 
-        {/* Layer 10: Top overlay — ONLY hub/bud focus rings, specimen name tags & Maternal/Paternal markers */}
+        {/* Layer 10: Top overlay — ONLY hub/bud focus rings & Maternal/Paternal markers */}
         <g className="garden-lift-layer" aria-hidden="true" pointerEvents="none" style={{ pointerEvents: "none" }}>
           {focusedBud && (
             <g transform={`translate(${focusedBud.x}, ${focusedBud.y}) rotate(${focusedBud.angleDeg || 0})`}>
@@ -1741,79 +1482,6 @@ export default function BotanicalGarden({
                 strokeWidth={1.8}
               />
             </>
-          )}
-
-          {/* High-contrast botanical parchment specimen pill for hovered/focused petals & spouses */}
-          {specimenTag && (
-            <g className="garden-specimen-tag" pointerEvents="none">
-              <rect
-                x={specimenTag.x - specimenTag.pillW / 2}
-                y={specimenTag.y - specimenTag.pillH / 2}
-                width={specimenTag.pillW}
-                height={specimenTag.pillH}
-                rx={specimenTag.twoLine ? 12 : 14}
-                fill="var(--bg-elevated, #FBF7EE)"
-                stroke="var(--garden-focus-outer, #1E3A28)"
-                strokeWidth={1.5}
-              />
-              <circle
-                cx={specimenTag.x - specimenTag.pillW / 2 + 13}
-                cy={specimenTag.y}
-                r={4.2}
-                fill={specimenTag.swatchFill}
-              />
-              {specimenTag.twoLine ? (
-                <>
-                  <text
-                    x={specimenTag.x - specimenTag.pillW / 2 + 24}
-                    y={specimenTag.y - 6.5}
-                    textAnchor="start"
-                    dominantBaseline="middle"
-                    fontSize={specimenTag.nameSize}
-                    fontWeight={700}
-                    fill="var(--fg, #2A2A1E)"
-                  >
-                    {specimenTag.fullName}
-                  </text>
-                  <text
-                    x={specimenTag.x - specimenTag.pillW / 2 + 24}
-                    y={specimenTag.y + 9}
-                    textAnchor="start"
-                    dominantBaseline="middle"
-                    fontSize={specimenTag.metaSize}
-                    fontWeight={600}
-                    fill="var(--muted-fg, #5A5642)"
-                  >
-                    {specimenTag.metaText}
-                  </text>
-                </>
-              ) : (
-                <text
-                  x={specimenTag.x - specimenTag.pillW / 2 + 24}
-                  y={specimenTag.y + 0.5}
-                  textAnchor="start"
-                  dominantBaseline="middle"
-                >
-                  <tspan
-                    fontSize={specimenTag.nameSize}
-                    fontWeight={700}
-                    fill="var(--fg, #2A2A1E)"
-                  >
-                    {specimenTag.fullName}
-                  </tspan>
-                  {specimenTag.metaText && (
-                    <tspan
-                      dx={8}
-                      fontSize={specimenTag.metaSize}
-                      fontWeight={600}
-                      fill="var(--muted-fg, #5A5642)"
-                    >
-                      {specimenTag.metaText}
-                    </tspan>
-                  )}
-                </text>
-              )}
-            </g>
           )}
 
           {/* Subtle Maternal / Paternal garden markers */}
@@ -1903,7 +1571,7 @@ export default function BotanicalGarden({
                     </span>
                   )}
                   <span className="wheel-tooltip-meta">
-                    Spouse · Click to inspect · Double-click to center
+                    Spouse
                   </span>
                 </div>
               ) : isAncestorView &&

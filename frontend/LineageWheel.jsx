@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import wheel from "../src/domain/wheel";
 import format from "./format";
 import { LifeTree } from "./Woodland";
-import { ChartHudContext, DialContext } from "./ChartViewport";
+import { previewEvents, ChartHudContext, DialContext } from "./ChartViewport";
 
 const {
   SIZE,
@@ -104,7 +104,7 @@ export default function LineageWheel({
     () => (focusKey ? wedges.find((w) => w.key === focusKey) || null : null),
     [wedges, focusKey],
   );
-  const previewWedge = hoveredWedge || focusedWedge;
+  const previewWedge = hoveredWedge || (!hoverSpouseId && focusedWedge);
   const selectedWedge = React.useMemo(
     () => (selectedPid ? wedges.find((w) => w.person?.id === selectedPid) || null : null),
     [wedges, selectedPid],
@@ -370,10 +370,8 @@ export default function LineageWheel({
                       : undefined
                 }
                 style={{ transformOrigin: `${CX}px ${CY}px` }}
-                onMouseEnter={() => (hasPerson || canAddHere) && setHoverKey(w.key)}
-                onMouseLeave={() => setHoverKey((current) => (current === w.key ? null : current))}
-                onFocus={() => (hasPerson || canAddHere) && setFocusKey(w.key)}
-                onBlur={() => setFocusKey((current) => (current === w.key ? null : current))}
+                aria-description={hasPerson ? [lifespan, relationText].filter(Boolean).join(" · ") : undefined}
+                {...(hasPerson || canAddHere ? previewEvents(w.key, setHoverKey, setFocusKey) : {})}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (hasPerson) onWedgeClick(w.person.id, w.isSibling);
@@ -394,16 +392,6 @@ export default function LineageWheel({
                   }
                 }}
               >
-                {hasPerson && (
-                  <title>
-                    {w.person.name}
-                    {lifespan ? ` (${lifespan})` : ""}
-                    {relationText ? ` · ${relationText}` : ""}
-                  </title>
-                )}
-                {canAddHere && (
-                  <title>{`Add ${w.slot} of ${parentName || "person"}`}</title>
-                )}
                 <path
                   data-person-id={w.person?.id ?? ""}
                   data-generation={w.generation}
@@ -557,10 +545,8 @@ export default function LineageWheel({
                 transformOrigin: `${CX}px ${CY}px`,
                 transform: `rotate(${spouseRotDeg}deg)`,
               }}
-              onMouseEnter={() => setHoverSpouseId(spouse.id)}
-              onMouseLeave={() => setHoverSpouseId((current) => (current === spouse.id ? null : current))}
-              onFocus={() => setFocusSpouseId(spouse.id)}
-              onBlur={() => setFocusSpouseId((current) => (current === spouse.id ? null : current))}
+              aria-description={spouseLifespan || undefined}
+              {...previewEvents(spouse.id, setHoverSpouseId, setFocusSpouseId)}
               onClick={(e) => {
                 e.stopPropagation();
                 onSpouseClick(spouse.id);
@@ -579,9 +565,6 @@ export default function LineageWheel({
                 }
               }}
             >
-              <title>
-                {spouse.name} (Spouse{spouseLifespan ? ` · ${spouseLifespan}` : ""})
-              </title>
               <path
                 d={wedgePath(CX, CY, CENTER_R + 4, CENTER_R + 84, a0, a1)}
                 fill="#904b5e"
@@ -646,6 +629,7 @@ export default function LineageWheel({
           data-center-person-id={centerId}
           aria-pressed={selectedPid === centerId}
           aria-label={`Select ${center?.name ?? "center person"}`}
+          aria-description={centerLifespan || undefined}
           className="wheel-hub"
           onClick={(e) => {
             e.stopPropagation();
@@ -658,10 +642,6 @@ export default function LineageWheel({
             }
           }}
         >
-          <title>
-            {center?.name ?? ""}
-            {centerLifespan ? ` (${centerLifespan})` : ""}
-          </title>
           <circle cx={CX} cy={CY} r={CENTER_R} fill="url(#cg)" className="pulse hub-outer" />
           <circle cx={CX} cy={CY} r={CENTER_R} fill="url(#hub-sheen)" stroke="#ffe7aa" strokeWidth="2" />
           <circle cx={CX} cy={CY} r={CENTER_R-4} fill="none" stroke="#815e28" strokeWidth="1" />
@@ -724,7 +704,7 @@ export default function LineageWheel({
             </div>
           )}
 
-          {/* Floating hover preview HUD, sibling hint, or empty-tree prompt */}
+          {/* Only one message occupies the preview row. */}
           {previewWedge?.person ? (
             <div className="wheel-tooltip glass">
               <strong>{previewWedge.person.name}</strong>
@@ -753,7 +733,7 @@ export default function LineageWheel({
                   {formatLifespan(previewSpouse.birth, previewSpouse.death)}
                 </span>
               )}
-              <span className="wheel-tooltip-meta">Spouse · Click to inspect · Double-click to center</span>
+              <span className="wheel-tooltip-meta">Spouse</span>
             </div>
           ) : isAncestorView && sibAnchorPid && sibAnchorPid !== centerId && hasVisibleSiblings ? (
             <div className="wheel-sibling-hint scaleIn">

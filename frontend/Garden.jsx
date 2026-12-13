@@ -543,7 +543,7 @@ export default function Garden({
           <div className="light-trail" aria-label="Visited flowers">
             {trail.slice(-6).map((v, i) => (
               <button
-                title={"Return to " + family[v]?.name}
+                aria-label={"Return to " + family[v]?.name}
                 key={i}
                 onClick={() => go(family[v])}
               >
