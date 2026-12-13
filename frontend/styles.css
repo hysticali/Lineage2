@@ -772,61 +772,6 @@ svg [role="button"]:focus-visible > rect {
   font-variant-numeric: tabular-nums;
 }
 
-.chart-breadcrumbs {
-  position: absolute;
-  top: 14px;
-  left: 16px;
-  z-index: 4;
-  max-width: calc(50% - 76px);
-  overflow-x: auto;
-  scrollbar-width: thin;
-  padding: 3px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--border-control);
-  background: var(--glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-.chart-breadcrumbs ol {
-  display: flex;
-  flex-wrap: nowrap;
-  white-space: nowrap;
-  align-items: center;
-  gap: 4px;
-  list-style: none;
-  font-size: 0.75rem;
-  color: var(--muted-fg);
-}
-
-.chart-breadcrumbs li {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.chart-breadcrumbs button {
-  background: transparent;
-  border: 0;
-  color: var(--accent);
-  cursor: pointer;
-  min-height: 28px;
-  padding: 3px 6px;
-  border-radius: 5px;
-  display: inline-flex;
-  align-items: center;
-}
-
-.chart-breadcrumbs button:hover {
-  background: var(--bg-surface);
-  text-decoration: underline;
-}
-
-.breadcrumb-sep {
-  opacity: 0.55;
-}
-
 .chart-empty {
   text-align: center;
   font-size: 0.8125rem;
@@ -1662,9 +1607,6 @@ svg [role="button"]:focus-visible > rect {
   .workspace-tree {
     max-width: 200px;
   }
-  .chart-breadcrumbs {
-    max-width: calc(100% - 32px);
-  }
   .chart-toolbar {
     flex-wrap: nowrap;
     gap: 4px;
@@ -1771,25 +1713,6 @@ svg [role="button"]:focus-visible > rect {
   .chart-viewport {
     height: calc(100dvh - 430px);
     min-height: 280px;
-  }
-  .chart-breadcrumbs {
-    position: static;
-    max-width: 100%;
-    margin-top: 8px;
-    padding: 6px 8px 2px;
-    border: 0;
-    border-top: 1px solid var(--border);
-    border-radius: 0;
-    background: transparent;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  .chart-breadcrumbs ol {
-    flex-wrap: wrap;
-    white-space: normal;
-  }
-  .chart-breadcrumbs button {
-    min-height: 44px;
   }
   .chart-toolbar {
     flex-wrap: nowrap;

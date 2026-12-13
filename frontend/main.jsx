@@ -327,17 +327,6 @@ function App({ source, trees, onSelectTree, accountControl }) {
     setSibAnchorPid(null);
   }
 
-  function handleHistoryJump(index) {
-    const target = centerHistory[index];
-    if (!target) return;
-    setCenterHistory((prev) => prev.slice(0, index));
-    setCenterId(target.id);
-    setViewDirection(target.direction);
-    setExpanded(new Set());
-    setSelectedPid(target.selected);
-    setSibAnchorPid(null);
-  }
-
   function handleSelectRelative(id) {
     if (!id || !family[id]) return;
     setSelectedPid(id);
@@ -632,32 +621,6 @@ function App({ source, trees, onSelectTree, accountControl }) {
           </ChartViewport>
           {center && (viewDirection === 'ancestors' ? !center.motherId && !center.fatherId : getChildren(centerId, family).length === 0) &&
             <p className="chart-empty" role="status">No {viewDirection} recorded for {center.name}. {canEdit ? 'Select this person to add relatives.' : 'Only approved relationships are shown.'}</p>}
-          {centerHistory.length > 0 && (
-            <nav className="chart-breadcrumbs" aria-label="Lineage trail">
-              <ol>
-                {centerHistory.map((entry, idx) => {
-                  const next = centerHistory[idx + 1] || { id: centerId, direction: viewDirection };
-                  const sameAsNext = entry.id === next.id;
-                  const label = family[entry.id]?.name || 'Previous';
-                  return (
-                    <li key={`${entry.id}:${entry.direction}:${idx}`}>
-                      <button type="button" onClick={() => handleHistoryJump(idx)}>
-                        {sameAsNext ? `${label} (${entry.direction})` : label}
-                      </button>
-                      <span className="breadcrumb-sep" aria-hidden="true">›</span>
-                    </li>
-                  );
-                })}
-                <li aria-current="page">
-                  <span>
-                    {centerHistory.at(-1)?.id === centerId
-                      ? `${center?.name || 'Current'} (${viewDirection})`
-                      : center?.name || 'Current'}
-                  </span>
-                </li>
-              </ol>
-            </nav>
-          )}
         </div>
         <div className="chart-footnote"><span>{stats.expanded} {stats.expanded === 1 ? 'branch' : 'branches'} expanded</span><span>Zoom in, then drag to pan · Center {chartView === 'garden' ? 'garden' : 'wheel'} to return</span></div>
         {mobile && <div className="mobile-person-summary"><span>{selectedPerson ? selectedPerson.name : 'Explore your family'}<small>{selectedPerson ? 'Selected individual' : chartView === 'garden' ? 'Select a person in the garden' : 'Select a person in the wheel'}</small></span><button onClick={() => setPanel('details')}>Person details</button></div>}

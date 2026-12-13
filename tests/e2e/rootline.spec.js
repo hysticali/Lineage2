@@ -257,7 +257,7 @@ test('static mode checks session once and does not poll in the background', asyn
   expect(sessionRequests).toBe(1);
 });
 
-test('toggles sibling fan off, navigates via relative chips and breadcrumbs, and opens Add Family Member from empty slots', async ({ page }) => {
+test('toggles sibling fan off, navigates via relative chips and Back, and opens Add Family Member from empty slots', async ({ page }) => {
   // Click Elena to open siblings, click again to hide siblings
   await page.locator('path[data-person-id="elena"]').click();
   await expect(page.locator('path[data-sibling="true"]')).not.toHaveCount(0);
@@ -268,12 +268,11 @@ test('toggles sibling fan off, navigates via relative chips and breadcrumbs, and
   await page.locator('.person-card').getByRole('button', { name: 'Sofia' }).click();
   await expect(page.getByRole('heading', { name: /Sofia/i })).toBeVisible();
 
-  // Recenter on Sofia and verify breadcrumb trail jumps back to Aria
+  // Recenter on Sofia and return to Aria with the toolbar.
   await page.getByRole('button', { name: /Center wheel on Sofia/i }).click();
   await expect(page.getByRole('heading', { name: /The Lineage of Sofia/i })).toBeVisible();
-  const trail = page.getByRole('navigation', { name: 'Lineage trail' });
-  await expect(trail).toBeVisible();
-  await trail.getByRole('button', { name: 'Aria Hartwell' }).click();
+  await expect(page.getByRole('navigation', { name: 'Lineage trail' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Return to previous center person' }).click();
   await expect(page.getByRole('heading', { name: 'The Lineage of Aria Hartwell' })).toBeVisible();
 
   // Expand to an ancestor with an empty parent slot and click the empty slot to add a parent

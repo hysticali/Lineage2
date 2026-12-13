@@ -104,3 +104,26 @@ test('database direct links and browser history retain the correct tree', async 
   await expect(selector).toHaveValue(firstTree);
   await expect(page.getByRole('heading', { name: 'Descendants of Elena Vasquez' })).toBeVisible();
 });
+
+for (const chart of ['atlas', 'garden']) {
+  test(`${chart} double-clicks keep history off the chart and Back retraces each step`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 820 });
+    await page.goto('/?chart=' + chart);
+    const center = page.locator('[data-center-person-id]');
+    const back = page.getByRole('button', { name: 'Return to previous center person' });
+    const trail = page.getByRole('navigation', { name: 'Lineage trail' });
+    await expect(back).toBeDisabled();
+    for (const person of ['elena', 'lucia']) {
+      const selector = chart === 'atlas' ? '.wheel-wedge path' : '.garden-petal';
+      await page.locator(`${selector}[data-person-id="${person}"]`).dblclick();
+      await expect(center).toHaveAttribute('data-center-person-id', person);
+      await expect(trail).toHaveCount(0);
+    }
+    for (const person of ['elena', 'aria']) {
+      await back.click();
+      await expect(center).toHaveAttribute('data-center-person-id', person);
+      await expect(trail).toHaveCount(0);
+    }
+    await expect(back).toBeDisabled();
+  });
+}

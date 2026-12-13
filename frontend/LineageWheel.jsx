@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import wheel from "../src/domain/wheel";
 import format from "./format";
 import { LifeTree } from "./Woodland";
-import { previewEvents, ChartHudContext, DialContext } from "./ChartViewport";
+import { previewEvents, usePersonDoubleClick, ChartHudContext, DialContext } from "./ChartViewport";
 
 const {
   SIZE,
@@ -45,6 +45,7 @@ export default function LineageWheel({
   const [focusKey, setFocusKey] = React.useState(null);
   const [focusSpouseId, setFocusSpouseId] = React.useState(null);
   const hudHost = React.useContext(ChartHudContext);
+  const doubleClick = usePersonDoubleClick(onWedgeDoubleClick);
   const center = family[centerId];
   const spouses = getSpouses(centerId, family);
   const isAncestorView = viewDirection === "ancestors";
@@ -234,6 +235,7 @@ export default function LineageWheel({
       <div className="wheel-ambient-glow" aria-hidden="true" />
       <svg
         className="wheel-svg"
+        {...doubleClick}
         viewBox={`0 0 ${SIZE} ${SIZE}`}
         role="img"
         aria-label={`${isAncestorView ? "Ancestor" : "Descendant"} family wheel centered on ${center?.name || "person"}`}
@@ -376,10 +378,6 @@ export default function LineageWheel({
                   e.stopPropagation();
                   if (hasPerson) onWedgeClick(w.person.id, w.isSibling);
                   else if (canAddHere) onEmptySlotClick(w.parentChildId, w.slot);
-                }}
-                onDoubleClick={(e) => {
-                  e.stopPropagation();
-                  if (hasPerson) onWedgeDoubleClick(w.person.id);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -537,6 +535,7 @@ export default function LineageWheel({
             <g
               key={spouse.id}
               className="scaleIn wheel-spouse"
+              data-person-id={spouse.id}
               role="button"
               tabIndex={0}
               aria-pressed={isSelected}
@@ -550,10 +549,6 @@ export default function LineageWheel({
               onClick={(e) => {
                 e.stopPropagation();
                 onSpouseClick(spouse.id);
-              }}
-              onDoubleClick={(e) => {
-                e.stopPropagation();
-                onWedgeDoubleClick(spouse.id);
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {

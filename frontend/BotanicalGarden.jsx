@@ -2,7 +2,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import gardenModel from "../src/domain/garden";
 import format from "./format";
-import { previewEvents, ChartHudContext } from "./ChartViewport";
+import { previewEvents, usePersonDoubleClick, ChartHudContext } from "./ChartViewport";
 
 const { GARDEN_WORLD = 1000, buildGarden } = gardenModel;
 const { getInitials, splitDisplayName, truncateLabel, formatLifespan, generationLabel } = format;
@@ -373,6 +373,7 @@ export default function BotanicalGarden({
   const [focusSpouseId, setFocusSpouseId] = React.useState(null);
   const [focusHub, setFocusHub] = React.useState(false);
   const hudHost = React.useContext(ChartHudContext);
+  const doubleClick = usePersonDoubleClick(onWedgeDoubleClick);
 
   const center = family[centerId];
   const isAncestorView = viewDirection === "ancestors";
@@ -571,6 +572,7 @@ export default function BotanicalGarden({
 
       <svg
         className="garden-svg"
+        {...doubleClick}
         viewBox={`0 0 ${GARDEN_WORLD} ${GARDEN_WORLD}`}
         role="img"
         aria-label={`${isAncestorView ? "Ancestor" : "Descendant"} botanical family garden centered on ${center?.name || "person"}`}
@@ -851,10 +853,6 @@ export default function BotanicalGarden({
                     e.stopPropagation();
                     if (onSpouseClick) onSpouseClick(s.personId);
                   }}
-                  onDoubleClick={(e) => {
-                    e.stopPropagation();
-                    if (onWedgeDoubleClick) onWedgeDoubleClick(s.personId);
-                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
@@ -956,10 +954,6 @@ export default function BotanicalGarden({
                 onClick={(e) => {
                   e.stopPropagation();
                   if (onWedgeClick) onWedgeClick(p.personId, p.isSibling);
-                }}
-                onDoubleClick={(e) => {
-                  e.stopPropagation();
-                  if (onWedgeDoubleClick) onWedgeDoubleClick(p.personId);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {

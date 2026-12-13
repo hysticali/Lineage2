@@ -18,6 +18,26 @@ export function previewEvents(key, setHover, setFocus) {
   };
 }
 
+// A first click can expand a branch and move the chart under the pointer.
+// Keep the original target for the browser's double-click gesture.
+export function usePersonDoubleClick(recenter) {
+  const firstPerson = React.useRef(null);
+  return {
+    onClickCapture(event) {
+      if (event.detail === 1) {
+        firstPerson.current = event.target.closest('[data-person-id]')?.dataset.personId;
+      } else if (event.detail === 2 && firstPerson.current) {
+        event.stopPropagation();
+      }
+    },
+    onDoubleClick() {
+      const id = firstPerson.current;
+      firstPerson.current = null;
+      if (id) recenter(id);
+    },
+  };
+}
+
 function clampPan(next, zoom) {
   if (zoom <= 1) return { x: 0, y: 0 };
   const limit = Math.max(0, 500 * (1 - 1 / zoom) + 180);
