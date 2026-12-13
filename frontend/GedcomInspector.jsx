@@ -46,6 +46,7 @@ function Records({ source }) {
         {parsed.records.length} records · {rows.length} structures ·{" "}
         {issues.length === 100 ? "100+" : issues.length} schema warnings
       </p>
+      {parsed.version.startsWith("5.") && <p>Showing the GEDCOM 7 conversion of this GEDCOM {parsed.version} file. Added structures have line numbers after the original file.</p>}
       <p>
         Checks placement, repetition, pointers and selected values against
         GEDCOM 7.0.18. Additional semantic review may be needed.

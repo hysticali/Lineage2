@@ -2,8 +2,14 @@
 
 Lineage2 is a family history workspace with an interactive lineage fan. The
 interface is named Rootline. Explore ancestors and descendants, edit people and
-relationships, record evidence, exchange the supported GEDCOM 7.0 subset, and
+relationships, record evidence, exchange GEDCOM files, and
 optionally share approved records through a private installation.
+
+## Importing from Ancestry.com
+
+Choose **Tree tools → Import and export → Import GEDCOM** and select the original UTF-8 `.ged` file. Rootline reads GEDCOM 5.5, 5.5.1 and 7.0. Review the compatibility notes and choose a starting person before confirming. On GitHub Pages, importing replaces the active browser tree and saves a recovery copy first.
+
+**Export GEDCOM** offers GEDCOM 7.0 and GEDCOM 5.5.1. See the [exchange guide](docs/GEDCOM.md) for conversion details and limits.
 
 ## Garden of Generations
 

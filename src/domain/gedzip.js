@@ -42,7 +42,9 @@ function mediaNames(source) {
     }
     node.children.forEach(walk);
   }
-  parseGedcom(source).records.forEach(walk);
+  const parsed = parseGedcom(source);
+  check(parsed.version.startsWith('7.'), 'GEDZIP requires GEDCOM 7. Import older files directly as .ged.');
+  parsed.records.forEach(walk);
   return names;
 }
 function base64(bytes) {

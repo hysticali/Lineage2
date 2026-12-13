@@ -31,7 +31,7 @@ test('GEDCOM container rejects malformed hierarchy, pointers, duplicate records,
     [document('0 @I1@ INDI\n1 NOTE \n'), /empty payload/],
     [document('0 @I1@ INDI\n1 NOTE Bad\u0000\n'), /Unicode/],
     [document('0 @I1@ INDI\n1 NAME \ud800\n'), /Unicode/],
-    [document('0 @I1@ INDI\n').replace('7.0', '5.5.1'), /7.0 UTF-8/],
+    [document('0 @I1@ INDI\n').replace('7.0', '5.4'), /Supported GEDCOM/],
     [header + '0 @I1@ INDI\n', /TRLR/],
   ]) assert.throws(() => parseGedcom(source), pattern);
 });

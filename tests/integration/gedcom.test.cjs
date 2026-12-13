@@ -132,7 +132,7 @@ test('GEDCOM preview rejects invalid relationships before writing and import con
     const valid = (await request(app).post('/api/gedcom/preview').send({ source: fixture }).expect(200)).body;
     await request(app).post('/api/gedcom/import').send({ source: fixture, requestId: randomUUID(), name: 'Unreviewed', checksum: 'wrong', rootReference: '@I1@' }).expect(409);
     assert.equal((await db.pool.query('SELECT COUNT(*)::int AS n FROM trees')).rows[0].n, 0);
-    await request(app).post('/api/gedcom/preview').send({ source: fixture.replace('7.0', '5.5.1') }).expect(400);
+    await request(app).post('/api/gedcom/preview').send({ source: fixture.replace('7.0', '5.4') }).expect(400);
     await request(app).post('/api/gedcom/preview').send({ source: fixture.replace('2 SOUR @S1@', '2 SOUR @MISSING@') }).expect(400);
     assert.equal(valid.people, 7);
   } finally { await db.stop(); }
@@ -216,3 +216,33 @@ test('GEDZIP attachments are bound to preview and survive database export', asyn
  assert.deepEqual(unpack(pack(exported.source,exported.media)).media,media)
  }finally{await db.stop()}
 })
+
+test('Ancestry imports retain the original, evidence and custom references across database export and backup', async () => {
+  const db = await startPostgres();
+  try {
+    await runMigrations(db.pool);
+    const app = createApp({ repository: new TreeRepository(db.pool) });
+    const source = fs.readFileSync(path.join(__dirname, '../fixtures/ancestry.ged'), 'utf8');
+    const imported = await importFile(app, source);
+    const endpoint = '/api/trees/' + imported.treeId;
+    assert.equal(imported.report.version, '5.5.1');
+    const original = await request(app).get(endpoint+'/imports/'+imported.importJobId+'/source').expect(200);
+    assert.deepEqual(original.body, Buffer.from(source));
+    const backup = (await request(app).get(endpoint+'/backup').expect(200)).body;
+    await request(app).post('/api/backups/preview').send({backup}).expect(200);
+    const modern = (await request(app).get(endpoint+'/gedcom').expect(200)).body.source;
+    const legacy = require('../../src/domain/gedcom-legacy').exportLegacy(modern).source;
+    for (const text of [modern,legacy]) {
+      const parsed = parseGedcom(text);
+      const person = parsed.records.find(n=>n.tag==='INDI' && child(n,'BIRT') && child(n,'FAMC'));
+      assert.match(child(person,'NOTE').value,/Grandma’s house\.\n\nContact family@example/);
+      const citation = child(child(person,'BIRT'),'SOUR');
+      assert.equal(child(parsed.xrefs.get(citation.pointer),'TITL').value,'Parish register');
+      assert.equal(child(child(citation,'DATA'),'TEXT').value,'A village by the river.');
+      assert.equal(parsed.xrefs.get(child(person,'_MTTAG').pointer).tag,'_MTTAG');
+      assert.equal(child(parsed.xrefs.get(child(person,'OBJE').pointer),'FILE').value,'photos/home.jpg');
+      assert.equal(child(child(parsed.records[0],'SOUR'),'_TREE').value,'Riverbank Sample');
+    }
+    await importFile(app,legacy);
+  } finally {await db.stop();}
+});

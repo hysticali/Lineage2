@@ -248,7 +248,9 @@ function buildGedcom(snapshot) {
     }
   }
   replace(header, ['GEDC'], [node('GEDC', '', [node('VERS', '7.0')])]);
-  replace(header, ['SOUR'], [node('SOUR', 'ROOTLINE', [node('VERS', '1.0'), node('NAME', 'Rootline')])]);
+  const vendor = child(header, 'SOUR');
+  const vendorTags = vendor?.children.filter(n => n.tag.startsWith('_')) || [];
+  replace(header, ['SOUR'], [node('SOUR', 'ROOTLINE', [node('VERS', '1.0'), node('NAME', 'Rootline'), ...vendorTags])]);
   const rootTag = ownTag('root');
   replace(header, header.children.filter(n => tagUris.get(n.tag) === 'urn:rootline:gedcom:root').map(n => n.tag), [node(rootTag, '', [], outputIds.get(snapshot.tree.root_person_id))]);
   if (snapshot.tree.default_language && !child(header, 'LANG')) header.children.push(node('LANG', snapshot.tree.default_language));

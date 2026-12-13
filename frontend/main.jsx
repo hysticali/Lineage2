@@ -526,7 +526,7 @@ function App({ source, trees, onSelectTree, accountControl }) {
     ...(source.mode === 'database' ? [{ id: 'exchange', title: 'Import and export', description: 'GEDCOM files and original import sources', content: <>
       {source.privacyNotice && <p className="notice">{source.privacyNotice}</p>}
       <GedcomExchange privateMode={privateMode} treeId={source.treeId} shareToken={source.shareToken} readOnly={!canEdit} draft={draft} onImported={onSelectTree} onSaved={acceptToolServer} />
-    </> }] : [{ id: 'exchange', title: 'Import and export', description: 'Import or export GEDCOM 7.0 (.ged) files in this browser', content: (
+    </> }] : [{ id: 'exchange', title: 'Import and export', description: 'Ancestry.com, GEDCOM 5.5, 5.5.1, 7.0 and GEDZIP', content: (
       <BrowserGedcom archive={archive} onImportArchive={(next, reason) => { replaceArchive(next, reason); setPanel(null); }} />
     ) }]),
     ...(canEdit && source.mode === 'database' ? [{ id: 'backups', title: 'Backups and history', description: 'Full-tree backup, restore, and edit history', content: <DatabaseRecovery treeId={source.treeId} blocked={draft} onSaved={acceptToolServer} onRestored={onSelectTree} /> },

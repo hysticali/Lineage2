@@ -23,7 +23,7 @@ function previewBrowserGedcom(source) {
 function importBrowserGedcom(source, rootReference = null) {
   const plan = requireValid(planGedcom(source));
   const idByNode = new Map();
-  const usedIds = new Set();
+  const usedIds = new Set(['constructor', 'prototype', '__proto__']);
 
   function allocateId(node, fallbackIndex) {
     const raw = (node.xref ? node.xref.replaceAll('@', '') : `p${fallbackIndex}`)
@@ -47,13 +47,14 @@ function importBrowserGedcom(source, rootReference = null) {
     const birthNode = child(node, 'BIRT');
     const deathNode = child(node, 'DEAT');
     const occuNode = child(node, 'OCCU');
-    const noteNode = child(node, 'NOTE');
+    const shared = plan.parsed.xrefs.get(child(node, 'SNOTE')?.pointer);
+    const noteNode = child(node, 'NOTE') || (shared?.tag === 'SNOTE' ? shared : null);
 
     const birthDate = birthNode ? text(birthNode, 'DATE') || text(child(birthNode, 'DATE'), 'PHRASE') : null;
     const birthplace = birthNode ? text(birthNode, 'PLAC') : null;
     const deathDate = deathNode ? text(deathNode, 'DATE') || text(child(deathNode, 'DATE'), 'PHRASE') : null;
     const occupation = occuNode?.value?.trim() || null;
-    const bio = noteNode?.value?.trim() || null;
+    const bio = noteNode?.value || null;
 
     family[id] = {
       id,
@@ -90,7 +91,8 @@ function importBrowserGedcom(source, rootReference = null) {
       const famc = target ? children(target, 'FAMC').find((link) => link.pointer === famNode.xref) : null;
       const pedi = text(famc, 'PEDI');
       const pedigree = ['BIRTH', 'ADOPTED', 'FOSTER', 'SEALING', 'UNKNOWN'].includes(pedi) ? pedi : 'UNKNOWN';
-      const preferred = !preferredByChild.has(cid);
+      const first = children(target, 'FAMC').find(link => plan.parsed.xrefs.has(link.pointer));
+      const preferred = first ? first.pointer === famNode.xref : !preferredByChild.has(cid);
       if (preferred) preferredByChild.set(cid, famId);
       kids.push({ personId: cid, pedigree, preferred });
     }
@@ -217,6 +219,14 @@ function exportBrowserGedcom(archive) {
   const families = buildExportFamilies(archive);
   const familyRefs = new Map(families.map((f, i) => [f.id, `@F${i + 1}@`]));
 
+  // Index memberships once. Large Ancestry trees can contain thousands of families.
+  const links = new Map(people.map(p => [p.id, []]));
+  for (const fam of families) {
+    for (const [tag, members] of [['FAMS', fam.partners], ['FAMC', fam.children]]) {
+      for (const member of members) links.get(member.personId)?.push(makeNode(tag, '', [], familyRefs.get(fam.id)));
+    }
+  }
+
   const headChildren = [
     makeNode('GEDC', '', [makeNode('VERS', '7.0')]),
     makeNode('SOUR', 'ROOTLINE'),
@@ -249,14 +259,7 @@ function exportBrowserGedcom(archive) {
     if (person.occupation) indiChildren.push(makeNode('OCCU', person.occupation));
     if (person.bio) indiChildren.push(makeNode('NOTE', person.bio));
 
-    for (const fam of families) {
-      if (fam.partners.some((p) => p.personId === person.id)) {
-        indiChildren.push(makeNode('FAMS', '', [], familyRefs.get(fam.id)));
-      }
-      if (fam.children.some((c) => c.personId === person.id)) {
-        indiChildren.push(makeNode('FAMC', '', [], familyRefs.get(fam.id)));
-      }
-    }
+    for (const link of links.get(person.id)) indiChildren.push(link);
     records.push(makeNode('INDI', '', indiChildren, null, refs.get(person.id)));
   }
 

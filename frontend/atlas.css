@@ -767,3 +767,44 @@ body:has(.grove) .workspace .chart-shell {
     height: calc(100dvh - 334px);
   }
 }
+
+.exchange-format {
+  display: grid;
+  gap: 6px;
+  color: var(--primary);
+  margin-top: 18px;
+}
+.exchange-format select {
+  min-height: 44px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border-control);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg);
+}
+.exchange-warnings {
+  background: var(--bg-elevated);
+  padding: 12px 16px;
+  border-radius: 12px;
+  border-left: 3px solid var(--primary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.exchange-warnings strong {color: var(--primary)}
+.exchange-warnings ul {padding-left: 18px; margin-block: 6px}
+.exchange-warnings li + li {margin-top: 6px}
+.exchange-warnings {
+  margin-block: 14px;
+}
+.archive-modal:has(> .exchange-warnings, > .exchange-format) > .toolbar:first-child {
+  flex-wrap: nowrap;
+}
+.archive-modal:has(> .exchange-warnings, > .exchange-format) > .toolbar:first-child h2 {
+  font-size: clamp(1.18rem, 5.7vw, 1.6rem);
+  text-wrap: balance;
+}
+.archive-modal:has(> .exchange-warnings, > .exchange-format) > .toolbar:not(:first-child) {
+  margin-block: 12px;
+}

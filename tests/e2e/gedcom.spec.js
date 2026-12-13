@@ -102,3 +102,37 @@ test('existing-tree import reviews matches, supports explicit duplicate merge, a
   await expect(page.locator('header')).toContainText('7 people');
   await expect(page.getByRole('heading', { name: 'The Lineage of Alex de la Cruz' })).toBeVisible();
 });
+
+test('phone imports an Ancestry tree, preserves the original and downloads both formats', async ({page}) => {
+  await page.setViewportSize({width:375,height:812});
+  await page.goto('/');
+  const file = 'tests/fixtures/ancestry.ged';
+  const tools = await openTools(page, 'Import and export');
+  await tools.getByLabel('Import GEDCOM', { exact:true }).setInputFiles(file);
+  const preview=page.getByRole('dialog',{name:'GEDCOM import preview'});
+  await expect(preview).toContainText('Ancestry.com · GEDCOM 5.5.1');
+  await expect(preview).toContainText('Joined 5 CONC');
+  await preview.getByText('Inspect GEDCOM records and validation').click();
+  await preview.getByRole('searchbox').fill('Grandma');
+  await expect(preview.locator('code')).toContainText('Summer at Grandma’s house.');
+  await preview.getByRole('button',{name:'Import into browser'}).click();
+  await expect(page.getByRole('heading',{name:'The Lineage of Camille Moreau'})).toBeVisible();
+  await page.reload();
+  await openTools(page,'Import and export');
+  async function download(button){
+    const downloading=page.waitForEvent('download');
+    await button.click();
+    return fs.readFile(await (await downloading).path(),'utf8');
+  }
+  expect(await download(tools.getByText('Download original source'))).toBe(await fs.readFile(file,'utf8'));
+  for(const version of ['5.5.1','7.0']){
+    await tools.getByRole('button',{name:'Export GEDCOM'}).click();
+    const dialog=page.getByRole('dialog',{name:'GEDCOM export preview'});
+    await dialog.getByLabel('Export format').selectOption(version);
+    await expect(dialog.getByText('Download GEDZIP (.gdz)')).toHaveCount(version==='7.0'?1:0);
+    const output=await download(dialog.getByRole('button',{name:'Download GEDCOM (.ged)'}));
+    expect(output).toContain('2 VERS '+version);
+    expect(output).toContain('Summer at Grandma’s house.');
+    expect(output).toContain('_APID 42,1');
+  }
+});

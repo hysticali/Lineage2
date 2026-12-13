@@ -114,7 +114,30 @@ function overlay(archive, original, plan, generated, people, refs, families) {
         }
     });
   }
-  records.splice(records.length - 1, 0, ...additions);
+  // A legacy source normally has no root marker. Retain the user's choice
+  // across both export formats without reusing a vendor's extension name.
+  const header = records[0], root = byId.get(archive.rootId);
+  const marker = header.children.find(n => plan.ownExtension(n.tag, 'root'));
+  if (root && marker) marker.pointer = root.xref;
+  else if (root && archive.rootId !== original.rootId) {
+    let schema = child(header, 'SCHMA');
+    if (!schema) {
+      schema = {tag: 'SCHMA', children: []};
+      header.children.push(schema);
+    }
+    let tag = children(schema, 'TAG').find(n => n.value.endsWith(' urn:rootline:gedcom:root'))?.value.split(' ')[0];
+    if (!tag) {
+      tag = '_ROOTLINE_ROOT';
+      const used = new Set(children(schema, 'TAG').map(n => n.value.split(' ')[0]));
+      for (const n of header.children) used.add(n.tag);
+      while (used.has(tag)) tag += '_';
+      schema.children.push({tag:'TAG', value:tag+' urn:rootline:gedcom:root', children:[]});
+    }
+    header.children.push({tag,pointer:root.xref,children:[]});
+  }
+  const trailer = records.pop();
+  for (const record of additions) records.push(record);
+  records.push(trailer);
   return {
     source: serializeGedcom(records),
     people: people.length,

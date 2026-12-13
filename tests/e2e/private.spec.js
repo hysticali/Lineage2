@@ -51,6 +51,16 @@ test('private workspace setup, publication, invitation, sharing, logout, and rev
   }
   await viewer.getByRole('button', { name: 'Export GEDCOM', exact: true }).click();
   await expect(viewer.getByRole('dialog', { name: 'GEDCOM export preview' })).toContainText('1 people');
+  await viewer.getByLabel('Export format').selectOption('5.5.1');
+  const [download] = await Promise.all([
+    viewer.waitForEvent('download'),
+    viewer.getByRole('button', {name:'Download GEDCOM file'}).click(),
+  ]);
+  const filtered = await require('node:fs/promises').readFile(await download.path(), 'utf8');
+  expect(filtered).toContain('2 VERS 5.5.1');
+  expect(filtered).toContain('Elena');
+  expect(filtered).not.toContain('Aria');
+  expect(filtered.match(/^0 @[^@]+@ INDI/gm)).toHaveLength(1);
   await viewer.getByRole('button', { name: 'Close GEDCOM export preview', exact: true }).click();
   await sharing.getByLabel('Invited username').fill('browser-editor');
   await sharing.getByLabel('Invitation role').selectOption('EDITOR');

@@ -7,8 +7,22 @@ retention, not a complete GEDCOM conformance validator.
 
 Reference checked on 2026-10-15: the official
 [FamilySearch GEDCOM 7 specification, revision 7.0.18](https://gedcom.io/specifications/FamilySearchGEDCOMv7.html).
-The implementation targets UTF-8 GEDCOM 7.0 `.ged` files. GEDCOM 5.5.1
-remains unsupported. GEDZIP coverage is documented below.
+The importer accepts UTF-8 GEDCOM 5.5, 5.5.1 and 7.0 `.ged` files. For legacy syntax, see the [GEDCOM 5.5.1 standard](https://gedcom.io/specifications/ged551.pdf).
+
+## Importing older trees
+
+Choose the original Ancestry.com download in **Import GEDCOM**. The preview reads the version in `HEAD.GEDC.VERS` separately from the program version. It shows conversion notes, counts, the starting person and any blocking problems. The inspector shows the converted records and checks them against the GEDCOM 7 schema. New structures use line numbers beyond the end of the source file.
+
+- Legacy `CONC` joins text exactly where it was split. `CONT` starts a new line. Keep the file unchanged, including spaces and doubled at signs.
+- The importer maps shared notes to `SNOTE`, converts inline media and source descriptions into linked records, and preserves custom fields such as `_MTTAG` and `_APID`. Unrecognized dates are kept as written. Media entries without file paths are retained as extensions.
+- The original text stays in the browser archive or database import history. Use **Download original source** to recover it. Keep an independent copy, especially before replacing a browser archive. Browser storage quotas can be smaller than the upload limit.
+- Use UTF-8 text. For files encoded in ANSEL or UTF-16, export a UTF-8 copy from the originating program first. Structural issues such as unresolved pointers, invalid nesting and ancestry cycles can still block import.
+
+## Choosing a download
+
+Select **Export format** in the export preview. GEDCOM 7.0 is the default and supports GEDZIP. GEDCOM 5.5.1 produces a UTF-8, line-wrapped `.ged` file with a submitter record, legacy note links and media formats. It uses custom tags to retain newer fields such as schema definitions. Other programs may ignore those tags. A plain `.ged` includes file references only. Keep a native backup for uploaded files and application-specific records.
+
+The browser converts the already filtered export for the selected format. Both formats have the same access restrictions. The database export API continues to return GEDCOM 7.0.
 
 The specification defines hierarchical records and pointers, repeated
 assertions, and extension schemas. Family partner tags must not determine a

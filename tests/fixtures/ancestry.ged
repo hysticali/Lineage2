@@ -1,0 +1,65 @@
+0 HEAD
+1 SUBM @SUB1@
+1 SOUR Ancestry.com Family Trees
+2 NAME Ancestry.com Member Trees
+2 VERS 2026.01
+2 _TREE Riverbank Sample
+3 RIN 321
+1 DATE 4 Jun 2026
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @SUB1@ SUBM
+1 NAME Sample Submitter
+0 @I100000000001@ INDI
+1 NAME Camille /Moreau/
+2 GIVN Camille
+2 SURN Moreau
+1 SEX F
+1 FAMC @F1@
+2 PEDI adopted
+1 BIRT
+2 DATE 24 Apr 1924
+2 PLAC Québec, Canada
+2 SOUR @S1@
+3 PAGE folio 7
+3 DATA
+4 TEXT A village by the ri
+5 CONC ver.
+3 _APID 42,1
+1 NOTE Summer at Grand
+2 CONC ma’s house.
+2 CONT
+2 CONT Contact family@@example.invalid
+2 CONC  for details.
+1 OBJE @O1@
+1 _MTTAG @T7@
+0 @I100000000002@ INDI
+1 NAME Jules /Moreau/
+1 FAMS @F1@
+1 BIRT
+2 DATE 12/04/1896
+1 NOTE @N1@
+0 @N1@ NOTE Shared family al
+1 CONC bum
+1 CONT Page two
+0 @F1@ FAM
+1 HUSB @I100000000002@
+1 CHIL @I100000000001@
+2 _FREL adopted
+2 _MREL unknown
+0 @O1@ OBJE
+1 FILE photos/home.jpg
+2 FORM jpg
+2 TITL Our house
+1 _META favorite
+0 @S1@ SOUR
+1 TITL Parish re
+2 CONC gister
+1 REPO @R1@
+0 @R1@ REPO
+1 NAME Parish archive
+0 @T7@ _MTTAG
+1 NAME Family historian
+0 TRLR

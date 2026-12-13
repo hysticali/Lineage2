@@ -138,12 +138,11 @@ browser storage.
 
 ## Exchange genealogy with GEDCOM
 
-**Tree tools → Import and export → Import GEDCOM** accepts the supported UTF-8 GEDCOM 7.0 subset. It previews
+**Tree tools → Import and export → Import GEDCOM** accepts UTF-8 GEDCOM 5.5, 5.5.1 and 7.0 files, including Ancestry.com exports. It previews
 people/family/source/media counts, root choices, errors, warnings, and retained
 unsupported structures. Root choices use a bounded name filter so large archives
 do not render every person as a dropdown option. The browser rejects invalid
-UTF-8. Limits are 20 MB, 100,000 people, 1,000,000 lines, and 64 levels. GEDCOM
-5.5.1 remains unsupported. GEDZIP support and limits are described in [the exchange contract](GEDCOM.md).
+UTF-8. Limits are 20 MB, 100,000 people, 1,000,000 lines, and 64 levels. GEDZIP support and limits are described in [the exchange contract](GEDCOM.md).
 
 The default creates a separate tree with fresh UUIDs. Original source bytes,
 filename, checksum, header, raw structures, and scoped cross references remain
@@ -160,7 +159,7 @@ checks the reviewed revision/checksum, and saves a full pre-import recovery
 snapshot. Retrying the same confirmation does not import twice. Incompatible
 extension schemas require a separate tree to preserve their original meanings.
 
-**Export GEDCOM** previews counts and interoperability warnings. It overlays
+**Export GEDCOM** previews counts and compatibility warnings. Choose GEDCOM 7.0 for modern applications or GEDCOM 5.5.1 for older software. It overlays
 current relational assertions onto retained original structures so edits appear
 without losing untouched extensions, source detail, or pointer meaning. The
 chosen root, additional partners beyond two, extended native facts, and media
@@ -322,7 +321,7 @@ The final complete run passed 16 unit, 35 real PostgreSQL integration, and 45
 Chromium browser tests. The [completion audit](VERIFICATION.md) maps each roadmap
 requirement to its implementation and verification evidence.
 
-Known limits: GEDCOM 7.0 subset only; no email delivery, MFA, email password
+Known limits include partial GEDCOM coverage, no email delivery, MFA, email password
 recovery, automatic backup scheduler, automatic history pruning, or external
 deployment. Privacy approval is manual and editors are trusted with the full
 tree. Full snapshots can make attachment-heavy history large. Performance
